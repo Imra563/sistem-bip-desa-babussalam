@@ -406,7 +406,7 @@
 
           <button onclick="switchTab('admins')" id="nav-admins" class="nav-btn hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
             <i class="fa-solid fa-users-gear w-5 text-center text-orange-400"></i>
-            <span>Manajemen Admin</span>
+            <span>Kelola Admin</span>
           </button>
         </nav>
 
@@ -474,6 +474,10 @@
           </button>
           <button onclick="toggleDarkMode()" title="Ubah Tema Gelap/Terang" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-amber-400 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors">
             <i id="theme-icon" class="fa-solid fa-moon text-sm"></i>
+          </button>
+
+          <button onclick="handleAdminLogout()" title="Keluar dari Akun" class="md:hidden w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 flex items-center justify-center transition-colors">
+            <i class="fa-solid fa-right-from-bracket text-sm"></i>
           </button>
 
           <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
@@ -1066,13 +1070,13 @@
           </div>
         </section>
 
-        <!-- ==================== VIEW 8: MANAJEMEN AKUN ADMIN ==================== -->
+        <!-- ==================== VIEW 8: KELOLA ADMIN ==================== -->
         <section id="view-admins" class="hidden space-y-5 animate-fade-in">
           <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
-                <h3 class="text-base sm:text-lg font-extrabold text-slate-800 dark:text-white">Manajemen Akun & Hak Akses Admin</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Kelola petugas admin desa, foto profil, reset password, dusun kelolaan, dan status akun.</p>
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-800 dark:text-white">Kelola Admin & Hak Akses</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Kelola petugas admin desa, foto profil, reset password, dusun kelolaan, serta status aktif / nonaktif akun.</p>
               </div>
               <button onclick="openAdminFormModal(null)" class="theme-btn-primary text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-2"><i class="fa-solid fa-user-plus"></i> Tambah Akun Admin</button>
             </div>
@@ -1929,26 +1933,40 @@
     async function updateMyPresence(isOnline = true) {
       if (!db || !firebaseUser || !state.currentAdmin) return;
       try {
-        await updateDoc(getPublicDoc('bip_admins', firebaseUser.uid), {
-          isOnline,
+        await setDoc(getPublicDoc('bip_admins', firebaseUser.uid), {
+          isOnline: Boolean(isOnline),
           lastSeen: Date.now()
-        });
-      } catch (_) {}
+        }, { merge: true });
+      } catch (err) {
+        console.warn('Gagal memperbarui status kehadiran admin:', err);
+      }
     }
+    let presenceUiTimer = null;
     function startAdminPresence() {
       stopAdminPresence();
       updateMyPresence(true);
-      presenceTimer = setInterval(() => updateMyPresence(true), 30000);
+      presenceTimer = setInterval(() => updateMyPresence(true), 25000);
+      presenceUiTimer = setInterval(() => {
+        renderOnlineAdminsWidget();
+        if (state.currentAdmin?.role === 'SUPER_ADMIN') renderAdminAccountsTable();
+      }, 30000);
     }
     function stopAdminPresence() {
       if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+      if (presenceUiTimer) { clearInterval(presenceUiTimer); presenceUiTimer = null; }
     }
     window.addEventListener('beforeunload', () => { updateMyPresence(false); });
+    window.addEventListener('focus', () => { if (state.currentAdmin) updateMyPresence(true); });
+    document.addEventListener('visibilitychange', () => {
+      if (!state.currentAdmin) return;
+      if (document.visibilityState === 'visible') updateMyPresence(true);
+    });
 
     function isAdminCurrentlyOnline(admin) {
       if (!admin) return false;
       if (admin.id === firebaseUser?.uid) return true;
-      return Boolean(admin.isOnline) && (Date.now() - Number(admin.lastSeen || 0) < 120000);
+      const last = Number(admin.lastSeen || 0);
+      return admin.isOnline === true && last > 0 && (Date.now() - last < 300000);
     }
     function formatLastSeen(ts) {
       if (!ts) return 'Belum pernah';
@@ -2630,12 +2648,16 @@
     window.exportAllDusunExcel = () => exportKKListToExcel(state.kkList.filter(k => k.members?.length), `KK_DESA_BABUSSALAM_5_DUSUN.xlsx`);
     window.handleContextExport = () => state.activeDusun === 'ALL' ? exportAllDusunExcel() : exportSingleDusunExcel(state.activeDusun);
 
-    function triggerDownload(buf, fn) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = fn; a.click(); }
+    function triggerDownload(buffer, filename) {
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
+    }
 
-    // ==================== BULK EDIT & BULK DELETE KK ====================
+    // ==================== EDIT & HAPUS KK MASSAL ====================
     window.openBulkEditKKModal = function () {
-      if (!state.selectedKKIds.size) { showToast('Pilih minimal 1 KK terlebih dahulu.', 'warning'); return; }
-      document.getElementById('bulk-edit-count').textContent = state.selectedKKIds.size;
+      const sel = state.kkList.filter(k => state.selectedKKIds.has(k.id));
+      if (!sel.length) return;
+      document.getElementById('bulk-edit-count').textContent = sel.length;
       document.getElementById('bulk-edit-rtrw').value = '';
       document.getElementById('bulk-edit-alamat').value = '';
       document.getElementById('bulk-edit-kodepos').value = '';
@@ -2643,584 +2665,780 @@
     };
     window.confirmBulkEditKK = async function (e) {
       e.preventDefault();
-      const rtRw = document.getElementById('bulk-edit-rtrw').value.trim();
-      const alamat = document.getElementById('bulk-edit-alamat').value.trim().toUpperCase();
-      const kodePos = document.getElementById('bulk-edit-kodepos').value.trim();
-      if (!rtRw && !alamat && !kodePos) { showToast('Isi minimal satu kolom yang ingin diubah.', 'warning'); return; }
-      const selected = state.kkList.filter(k => state.selectedKKIds.has(k.id) && canAccessDusun(k.dusun));
+      const rt = document.getElementById('bulk-edit-rtrw').value.trim();
+      const al = document.getElementById('bulk-edit-alamat').value.trim().toUpperCase();
+      const kp = document.getElementById('bulk-edit-kodepos').value.trim();
+      if (!rt && !al && !kp) { showToast('Isi minimal satu kolom.', 'warning'); return; }
+      const sel = state.kkList.filter(k => state.selectedKKIds.has(k.id) && canAccessDusun(k.dusun));
       const batch = writeBatch(db);
-      selected.forEach(kk => {
-        const upd = { isModified: true, version: (kk.version||1)+1, updatedBy: state.currentAdmin?.fullName || 'Admin', updatedAt: new Date().toISOString() };
-        if (rtRw) upd.rtRw = rtRw; if (alamat) upd.alamat = alamat; if (kodePos) upd.kodePos = kodePos;
-        batch.update(getPublicDoc('bip_kk', kk.id), upd);
+      sel.forEach(kk => {
+        const up = { version: (kk.version||1)+1, isModified: true, updatedBy: state.currentAdmin.fullName, updatedAt: new Date().toLocaleString('id-ID') };
+        if (rt) up.rtRw = rt; if (al) up.alamat = al; if (kp) up.kodePos = kp;
+        batch.update(getPublicDoc('bip_kk', kk.id), up);
       });
       await batch.commit();
-      await writeAuditLog('Semua Dusun', '-', '-', 'Ubah KK Massal', 'Ubah KK Massal', 'RT/ALAMAT/KODE POS', '-', `${selected.length} KK diperbarui`);
-      closeModal('modal-bulk-edit-kk'); clearKKSelection(); showToast(`${selected.length} KK berhasil diperbarui!`, 'success');
+      await writeAuditLog(state.activeDusun === 'ALL' ? 'Semua Dusun' : state.activeDusun, '-', '-', `${sel.length} KK`, 'Ubah KK Massal', 'RT/ALAMAT/KODEPOS', '-', `${rt||'-'} / ${al||'-'} / ${kp||'-'}`);
+      closeModal('modal-bulk-edit-kk'); clearKKSelection();
+      showToast(`${sel.length} KK berhasil diperbarui!`, 'success');
     };
 
     window.openBulkDeleteKKModal = function () {
       const sel = state.kkList.filter(k => state.selectedKKIds.has(k.id));
-      if (!sel.length) { showToast('Pilih minimal 1 KK terlebih dahulu.', 'warning'); return; }
+      if (!sel.length) return;
       document.getElementById('bulk-del-count').textContent = sel.length;
-      document.getElementById('bulk-del-list').innerHTML = sel.map(k => `<div class="px-3 py-2 flex justify-between"><span class="font-bold">${k.kepalaKeluarga}</span><span class="font-mono text-slate-500">${k.noKK}</span></div>`).join('');
+      document.getElementById('bulk-del-list').innerHTML = sel.map(k => `<div class="p-2 flex justify-between"><div><strong>${k.kepalaKeluarga}</strong><br/><span class="font-mono text-slate-400">${k.noKK}</span></div><span>${k.members?.length||0} jiwa</span></div>`).join('');
       document.getElementById('modal-bulk-delete-kk').classList.remove('hidden');
     };
     window.confirmBulkDeleteKK = async function () {
-      const sel = state.kkList.filter(k => state.selectedKKIds.has(k.id) && canAccessDusun(k.dusun));
       const reason = document.getElementById('bulk-del-reason').value;
       const note = document.getElementById('bulk-del-note').value.trim();
-      const nowStr = new Date().toLocaleString('id-ID');
-      const ops = [];
-      sel.forEach(kk => {
-        (kk.members || []).forEach(m => {
-          const id = 'arch_' + Date.now() + '_' + Math.random().toString(36).slice(2,6) + '_' + m.id;
-          ops.push({ type:'set', ref: getPublicDoc('bip_archive', id), data: { id, member: m, kkId: kk.id, noKK: kk.noKK, dusun: kk.dusun, reason, note, deletedBy: state.currentAdmin?.fullName || 'Admin', deletedAt: nowStr } });
-        });
-        ops.push({ type:'delete', ref: getPublicDoc('bip_kk', kk.id) });
-      });
-      for (let i = 0; i < ops.length; i += 400) {
+      const sel = state.kkList.filter(k => state.selectedKKIds.has(k.id) && canAccessDusun(k.dusun));
+      const now = Date.now(), nowStr = new Date(now).toLocaleString('id-ID');
+      let total = 0;
+      for (const kk of sel) {
         const b = writeBatch(db);
-        ops.slice(i, i + 400).forEach(op => op.type === 'delete' ? b.delete(op.ref) : b.set(op.ref, op.data));
+        (kk.members || []).forEach(m => {
+          total++;
+          const aid = `arc-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+          b.set(getPublicDoc('bip_archive', aid), { id: aid, kkId: kk.id, noKK: kk.noKK, dusun: kk.dusun, rtRw: kk.rtRw, alamat: kk.alamat, kodePos: kk.kodePos||'83352', kepalaKeluarga: kk.kepalaKeluarga, member: m, reason, note: note||'Hapus KK massal', deletedBy: state.currentAdmin.fullName, deletedAt: nowStr, deletedAtMs: now });
+        });
+        b.delete(getPublicDoc('bip_kk', kk.id));
         await b.commit();
       }
-      await writeAuditLog('Semua Dusun', '-', '-', 'Hapus KK Massal', 'Hapus KK Massal', 'STATUS KK', 'AKTIF', `${sel.length} KK diarsipkan (${reason})`);
-      closeModal('modal-bulk-delete-kk'); clearKKSelection(); showToast(`${sel.length} KK berhasil dihapus & diarsipkan.`, 'success');
+      closeModal('modal-bulk-delete-kk'); clearKKSelection();
+      showToast(`${sel.length} KK (${total} jiwa) diarsipkan!`, 'success');
     };
 
-    // ==================== EKSPOR AUDIT LOG ====================
-    window.exportAuditLogExcel = async function () {
-      const logs = state.historyLogs || []; if (!logs.length) return;
-      const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Audit Log');
-      ws.columns = [{header:'Waktu',key:'waktu',width:20},{header:'Pelaku',key:'adminName',width:18},{header:'Dusun',key:'dusun',width:14},{header:'No. KK',key:'noKK',width:20},{header:'NIK',key:'nik',width:20},{header:'Nama',key:'namaPenduduk',width:22},{header:'Aktivitas',key:'jenisAktivitas',width:18},{header:'Kolom',key:'kolom',width:16},{header:'Sebelum',key:'oldVal',width:18},{header:'Sesudah',key:'newVal',width:18}];
-      ws.getRow(1).font = { bold: true }; logs.forEach(l => ws.addRow(l));
-      triggerDownload(await wb.xlsx.writeBuffer(), `AUDIT_LOG_SIBIP_${new Date().toISOString().slice(0,10)}.xlsx`);
-      showToast('Excel Audit Log berhasil diunduh.', 'success');
-    };
-    window.exportAuditLogPDF = function () {
-      const logs = state.historyLogs || []; if (!logs.length) return;
-      const { jsPDF } = window.jspdf; const docPdf = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
-      docPdf.setFontSize(13); docPdf.text('RIWAYAT AKTIVITAS (AUDIT LOG) SI-BIP DESA BABUSSALAM', 14, 14);
-      docPdf.autoTable({ startY: 20, head: [['Waktu','Pelaku','Dusun','No. KK','NIK / Nama','Aktivitas','Perubahan']], body: logs.slice(0,400).map(l => [l.waktu, l.adminName, l.dusun, l.noKK, `${l.nik}\n${l.namaPenduduk}`, l.jenisAktivitas, `${l.oldVal} -> ${l.newVal}`]), styles: { fontSize: 7 } });
-      docPdf.save(`AUDIT_LOG_SIBIP_${new Date().toISOString().slice(0,10)}.pdf`);
-      showToast('PDF Audit Log berhasil diunduh.', 'success');
-    };
+    // ==================== ARSIP HAPUS PER DUSUN + URUT TERBARU ====================
+    function getArchiveMemberInfo(a) {
+      const m = (a && a.member && typeof a.member === 'object')
+        ? a.member
+        : (a && a.memberData && typeof a.memberData === 'object')
+          ? a.memberData
+          : (a && a.data && typeof a.data === 'object')
+            ? a.data
+            : {};
+      const nik = String(m.nik || a?.nik || a?.memberNik || '').trim();
+      const nama = String(m.nama || a?.nama || a?.memberName || '').trim();
+      const note = String(a?.note || a?.keterangan || a?.catatan || m.ket || '').trim();
+      return {
+        member: { ...m, nik, nama },
+        nik,
+        nama,
+        note
+      };
+    }
 
-    // ==================== DETAIL KK, CRUD ANGGOTA, PERBANDINGAN, ARSIP, HISTORY, VALIDASI ====================
-    window.openKKDetailModal = function (kkId, silent = false) {
-      state.selectedKKId = kkId; const kk = state.kkList.find(k => k.id === kkId); if (!kk) return;
-      const perm = canAccessDusun(kk.dusun);
-      document.getElementById('modal-kk-title').textContent = `No. KK: ${maskSensitiveId(kk.noKK, kk.dusun)}`;
-      document.getElementById('modal-kk-subtitle').textContent = `Kepala Keluarga: ${kk.kepalaKeluarga} • Dusun ${kk.dusun}`;
-      document.getElementById('detail-kk-kepala').textContent = kk.kepalaKeluarga;
-      document.getElementById('detail-kk-alamat').textContent = kk.alamat;
-      document.getElementById('detail-kk-dusun').textContent = kk.dusun;
-      document.getElementById('detail-kk-rtrw').textContent = kk.rtRw;
-      document.getElementById('detail-kk-version').textContent = `v${kk.version||1}`;
-      document.getElementById('detail-members-tbody').innerHTML = (kk.members||[]).map((m,i) => `
-        <tr class="${m.isNew?'bg-emerald-50/50 dark:bg-emerald-950/20':''}">
-          <td class="py-2 px-3">${i+1}</td><td class="py-2 px-3 font-mono font-bold">${maskSensitiveId(m.nik,kk.dusun)}</td>
-          <td class="py-2 px-3 font-bold">${m.nama}</td><td class="py-2 px-3">${m.jk}</td><td class="py-2 px-3">${m.tmptLhr||'-'}</td>
-          <td class="py-2 px-3">${m.tglLhr||'-'}</td><td class="py-2 px-3">${m.gDrh||'-'}</td><td class="py-2 px-3">${m.agama||'-'}</td>
-          <td class="py-2 px-3">${m.status||'-'}</td><td class="py-2 px-3">${m.hubKel||'-'}</td><td class="py-2 px-3">${m.pendidikan||'-'}</td>
-          <td class="py-2 px-3">${m.pekerjaan||'-'}</td><td class="py-2 px-3">${m.namaIbu||'-'}</td><td class="py-2 px-3">${m.namaAyah||'-'}</td><td class="py-2 px-3">${m.ket||'-'}</td>
-          <td class="py-2 px-3 text-right sticky right-0 bg-white dark:bg-slate-900 space-x-1">${perm?`<button onclick="openMemberFormModal('${m.id}')" class="px-2 py-1 rounded bg-amber-100 text-amber-900 font-bold">Edit</button><button onclick="openDeleteMemberModal('${m.id}')" class="px-2 py-1 rounded bg-rose-100 text-rose-800 font-bold">Hapus</button>`:'-'}</td>
-        </tr>`).join('');
-      if (!silent) document.getElementById('modal-kk-detail').classList.remove('hidden');
-    };
-
-    window.openMemberFormModal = function (mid) {
-      const kk = state.kkList.find(k => k.id === state.selectedKKId); if (!kk || !canAccessDusun(kk.dusun)) return;
-      document.getElementById('mf-member-id').value = mid || '';
-      if (mid) {
-        const m = kk.members.find(x => x.id === mid); if (!m) return;
-        document.getElementById('member-form-title').textContent = `Edit Anggota: ${m.nama}`;
-        document.getElementById('mf-nik').value = m.nik; document.getElementById('mf-nama').value = m.nama; document.getElementById('mf-jk').value = m.jk||'L';
-        document.getElementById('mf-tmpt').value = m.tmptLhr||''; document.getElementById('mf-tgl').value = m.tglLhr||''; document.getElementById('mf-gdrh').value = m.gDrh||'Tdk Th';
-        document.getElementById('mf-agama').value = m.agama||'ISLAM'; document.getElementById('mf-status').value = m.status||'KAWIN'; document.getElementById('mf-hubkel').value = m.hubKel||'ANAK';
-        document.getElementById('mf-pendidikan').value = m.pendidikan||''; document.getElementById('mf-pekerjaan').value = m.pekerjaan||'';
-        document.getElementById('mf-ibu').value = m.namaIbu||''; document.getElementById('mf-ayah').value = m.namaAyah||''; document.getElementById('mf-ket').value = m.ket||'';
-      } else { document.getElementById('member-form-title').textContent = `Tambah Anggota Baru`; document.getElementById('member-form').reset(); }
-      validateDigitField('mf-nik', 'mf-nik-counter', 'mf-nik-bar', 'mf-nik-msg', 'NIK');
-      document.getElementById('modal-member-form').classList.remove('hidden');
-    };
-
-    window.saveMemberForm = async function (e) {
-      e.preventDefault(); const kk = state.kkList.find(k => k.id === state.selectedKKId); if (!kk) return;
-      const nik = document.getElementById('mf-nik').value.replace(/[^0-9]/g,''); if (nik.length !== 16) return;
-      const mid = document.getElementById('mf-member-id').value;
-      if (updateDuplicateNikWarning('mf-nik','mf-nik-dup-box','mf-nik-dup-text', mid||null)) return;
-      const d = { nik, nama: document.getElementById('mf-nama').value.trim().toUpperCase(), jk: document.getElementById('mf-jk').value, tmptLhr: document.getElementById('mf-tmpt').value.trim().toUpperCase(), tglLhr: document.getElementById('mf-tgl').value.trim(), gDrh: document.getElementById('mf-gdrh').value, agama: document.getElementById('mf-agama').value, status: document.getElementById('mf-status').value, hubKel: document.getElementById('mf-hubkel').value, pendidikan: document.getElementById('mf-pendidikan').value.trim().toUpperCase(), pekerjaan: document.getElementById('mf-pekerjaan').value.trim().toUpperCase(), namaIbu: document.getElementById('mf-ibu').value.trim().toUpperCase(), namaAyah: document.getElementById('mf-ayah').value.trim().toUpperCase(), ket: document.getElementById('mf-ket').value.trim() };
-      const members = [...kk.members];
-      if (mid) { const i = members.findIndex(x => x.id === mid); if (i !== -1) members[i] = { ...members[i], ...d, changedFields: ['updated'] }; }
-      else members.push({ id: 'mem_' + nik + '_' + Date.now(), ...d, isNew: true, changedFields: [] });
-      await updateDoc(getPublicDoc('bip_kk', kk.id), { members, isModified: true, version: (kk.version||1)+1, updatedBy: state.currentAdmin?.fullName || 'Admin' });
-      closeModal('modal-member-form'); openKKDetailModal(kk.id); showToast('Data anggota disimpan!', 'success');
-    };
-
-    window.openAddKKModal = function () {
-      document.getElementById('kf-mode').value = 'ADD'; document.getElementById('kk-form').reset();
-      document.getElementById('kf-initial-member-section').classList.remove('hidden');
-      document.getElementById('kf-head-nik').required = true;
-      document.getElementById('modal-kk-form').classList.remove('hidden');
-    };
-    window.openEditKKInfoModal = function () {
-      const kk = state.kkList.find(k => k.id === state.selectedKKId); if (!kk) return;
-      document.getElementById('kf-mode').value = 'EDIT'; document.getElementById('kf-id').value = kk.id;
-      document.getElementById('kf-nokk').value = kk.noKK; document.getElementById('kf-kepala').value = kk.kepalaKeluarga;
-      document.getElementById('kf-dusun').value = kk.dusun; document.getElementById('kf-rtrw').value = kk.rtRw;
-      document.getElementById('kf-alamat').value = kk.alamat; document.getElementById('kf-kodepos').value = kk.kodePos || '83352';
-      document.getElementById('kf-initial-member-section').classList.add('hidden');
-      document.getElementById('kf-head-nik').required = false;
-      document.getElementById('modal-kk-form').classList.remove('hidden');
-    };
-    window.saveKKForm = async function (e) {
-      e.preventDefault(); const mode = document.getElementById('kf-mode').value;
-      const noKK = document.getElementById('kf-nokk').value.replace(/[^0-9]/g,''); if (noKK.length !== 16) return;
-      const payload = { noKK, kepalaKeluarga: document.getElementById('kf-kepala').value.trim().toUpperCase(), dusun: document.getElementById('kf-dusun').value, rtRw: document.getElementById('kf-rtrw').value.trim(), alamat: document.getElementById('kf-alamat').value.trim().toUpperCase(), kodePos: document.getElementById('kf-kodepos').value.trim() || '83352', updatedBy: state.currentAdmin?.fullName || 'Admin' };
-      if (mode === 'ADD') {
-        const hNik = document.getElementById('kf-head-nik').value.replace(/[^0-9]/g,''); if (hNik.length !== 16) return;
-        const id = 'kk_' + noKK;
-        await setDoc(getPublicDoc('bip_kk', id), { id, ...payload, isNew: true, version: 1, members: [{ id: 'mem_' + hNik, nik: hNik, nama: payload.kepalaKeluarga, jk: document.getElementById('kf-head-jk').value, tmptLhr: document.getElementById('kf-head-tmpt').value.toUpperCase(), tglLhr: document.getElementById('kf-head-tgl').value, gDrh: 'Tdk Th', agama: 'ISLAM', status: 'KAWIN', hubKel: 'KEPALA KELUARGA', pendidikan: document.getElementById('kf-head-pend').value.toUpperCase(), pekerjaan: document.getElementById('kf-head-pek').value.toUpperCase(), namaIbu: document.getElementById('kf-head-ibu').value.toUpperCase(), namaAyah: document.getElementById('kf-head-ayah').value.toUpperCase(), ket: '', isNew: true }] });
-        showToast('KK Baru berhasil ditambahkan!', 'success');
-      } else {
-        const id = document.getElementById('kf-id').value;
-        await updateDoc(getPublicDoc('bip_kk', id), { ...payload, isModified: true });
-        showToast('Info KK berhasil diperbarui!', 'success');
+    window.openOriginKKFromArchive = function (archiveId) {
+      const a = state.archivedMembers.find(x => x.id === archiveId);
+      if (!a) { showToast('Data arsip tidak ditemukan.', 'warning'); return; }
+      const targetKKId = a.kkId || `kk-${String(a.noKK || '').replace(/[^0-9]/g, '')}`;
+      const kk = state.kkList.find(k => k.id === targetKKId || (a.noKK && k.noKK === a.noKK));
+      if (!kk) {
+        showToast(`KK asal (${a.noKK || '-'}) sudah tidak ada atau kosong di data aktif.`, 'warning');
+        return;
       }
-      closeModal('modal-kk-form');
+      openKKDetailModal(kk.id);
     };
 
-    window.openDeleteMemberModal = function (mid) {
-      const kk = state.kkList.find(k => k.id === state.selectedKKId); const m = kk?.members.find(x => x.id === mid); if (!m) return;
-      document.getElementById('del-member-id').value = mid;
-      document.getElementById('del-member-name').textContent = m.nama;
-      document.getElementById('del-member-nik').textContent = 'NIK: ' + m.nik;
-      document.getElementById('del-note').value = '';
-      document.getElementById('modal-delete-member').classList.remove('hidden');
+    window.setArchiveDusunFilter = (d) => { state.archiveDusunFilter = d; renderArchiveView(); };
+    window.toggleArchiveSelection = (id, checked) => {
+      if (checked) state.selectedArchiveIds.add(id); else state.selectedArchiveIds.delete(id);
+      updateArchiveSelectionUI();
     };
-    window.confirmDeleteMember = async function () {
-      const kk = state.kkList.find(k => k.id === state.selectedKKId); const mid = document.getElementById('del-member-id').value;
-      const m = kk?.members.find(x => x.id === mid); if (!kk || !m) return;
-      const reason = document.querySelector('input[name="del-reason"]:checked').value;
-      const note = document.getElementById('del-note').value.trim();
-      const archId = 'arch_' + Date.now() + '_' + m.id;
-      await setDoc(getPublicDoc('bip_archive', archId), { id: archId, member: m, kkId: kk.id, noKK: kk.noKK, dusun: kk.dusun, reason, note, deletedBy: state.currentAdmin?.fullName || 'Admin', deletedAt: new Date().toLocaleString('id-ID') });
-      const rem = kk.members.filter(x => x.id !== mid);
-      if (rem.length) await updateDoc(getPublicDoc('bip_kk', kk.id), { members: rem, isModified: true, version: (kk.version||1)+1 });
-      else await deleteDoc(getPublicDoc('bip_kk', kk.id));
-      await writeAuditLog(kk.dusun, kk.noKK, m.nik, m.nama, 'Hapus Penduduk', 'STATUS', 'AKTIF', reason);
-      closeModal('modal-delete-member'); if (rem.length) openKKDetailModal(kk.id); else closeModal('modal-kk-detail');
-      showToast(`${m.nama} dipindahkan ke Arsip Hapus (${reason}).`, 'info');
+    window.toggleSelectAllVisibleArchive = (checked) => {
+      const q = (document.getElementById('archive-search-input')?.value || '').toLowerCase().trim();
+      const rFilter = document.getElementById('archive-reason-filter')?.value || 'ALL';
+      const visible = state.archivedMembers.filter(a => {
+        if (state.archiveDusunFilter !== 'ALL' && a.dusun !== state.archiveDusunFilter) return false;
+        if (rFilter !== 'ALL' && !String(a.reason || '').includes(rFilter)) return false;
+        if (q) {
+          const info = getArchiveMemberInfo(a);
+          const hay = `${info.nama} ${info.nik} ${a.noKK||''} ${info.note} ${a.deletedBy||''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      visible.forEach(a => { if (checked) state.selectedArchiveIds.add(a.id); else state.selectedArchiveIds.delete(a.id); });
+      renderArchiveView();
     };
-
-    // ==================== ARSIP HAPUS (MD/PD) DENGAN FITUR PULIHKAN ====================
-    function getArchivedMemberData(a) {
-      const m = (a && a.member && typeof a.member === 'object') ? a.member : {};
-      const nik = m.nik || m.NIK || a?.nik || a?.NIK || '';
-      const nama = m.nama || m.NAMA || m.namaLengkap || a?.nama || a?.NAMA || a?.namaLengkap || a?.name || '';
-      return { m, nik: String(nik || ''), nama: String(nama || '') };
-    }
-
-    function parseArchiveTimeMs(a) {
-      if (a?.deletedAtMs) return Number(a.deletedAtMs) || 0;
-      const idMatch = String(a?.id || '').match(/^arch_(\d{10,14})/);
-      if (idMatch) return Number(idMatch[1]) || 0;
-      const s = String(a?.deletedAt || '').trim();
-      const d = Date.parse(s);
-      if (!Number.isNaN(d)) return d;
-      const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})[, ]+(\d{1,2})[:.](\d{1,2})[:.]?(\d{1,2})?/);
-      if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6] || 0)).getTime();
-      return 0;
-    }
-
-    let lastVisibleArchiveIds = [];
     function updateArchiveSelectionUI() {
-      const valid = new Set(state.archivedMembers.map(a => a.id));
-      for (const id of state.selectedArchiveIds) if (!valid.has(id)) state.selectedArchiveIds.delete(id);
+      const validIds = new Set(state.archivedMembers.map(a => a.id));
+      for (const id of state.selectedArchiveIds) { if (!validIds.has(id)) state.selectedArchiveIds.delete(id); }
       const cnt = state.selectedArchiveIds.size;
       const btn = document.getElementById('btn-bulk-restore-archive');
       const cntEl = document.getElementById('selected-archive-count');
       if (btn) btn.classList.toggle('hidden', cnt === 0);
       if (cntEl) cntEl.textContent = cnt;
-      const mCb = document.getElementById('master-archive-checkbox');
-      if (mCb) {
-        const sel = lastVisibleArchiveIds.filter(id => state.selectedArchiveIds.has(id)).length;
-        mCb.checked = lastVisibleArchiveIds.length > 0 && sel === lastVisibleArchiveIds.length;
-        mCb.indeterminate = sel > 0 && sel < lastVisibleArchiveIds.length;
-      }
     }
-    window.toggleArchiveSelection = function (id, checked) {
-      checked ? state.selectedArchiveIds.add(id) : state.selectedArchiveIds.delete(id);
-      updateArchiveSelectionUI();
-    };
-    window.toggleSelectAllVisibleArchive = function (checked) {
-      lastVisibleArchiveIds.forEach(id => checked ? state.selectedArchiveIds.add(id) : state.selectedArchiveIds.delete(id));
-      renderArchiveView();
-    };
-    window.restoreSelectedArchives = async function () {
-      const ids = Array.from(state.selectedArchiveIds);
-      if (!ids.length) return;
-      let count = 0;
-      for (const archId of ids) {
-        await window.restoreArchivedMember(archId, true);
-        count++;
-      }
-      state.selectedArchiveIds.clear();
-      updateArchiveSelectionUI();
-      showToast(`${count} data arsip berhasil dipulihkan!`, 'success');
-    };
-    window.viewOriginKKFromArchive = function (kkId, noKK) {
-      const target = state.kkList.find(k => k.id === kkId || (noKK && k.noKK === noKK));
-      if (!target) {
-        showToast('KK asal sudah tidak aktif (semua anggotanya diarsipkan).', 'warning');
-        return;
-      }
-      openKKDetailModal(target.id);
-    };
-
-    window.setArchiveDusunFilter = function (d) { state.archiveDusunFilter = d; renderArchiveView(); };
-    window.restoreArchivedMember = async function (archId, silent = false) {
-      const arch = state.archivedMembers.find(a => a.id === archId); if (!arch || !canAccessDusun(arch.dusun)) return;
-      const { m, nik, nama } = getArchivedMemberData(arch);
-      const memberToRestore = { ...m, nik: m.nik || nik, nama: m.nama || nama };
-      const targetKK = state.kkList.find(k => k.id === arch.kkId);
-      if (targetKK) {
-        await updateDoc(getPublicDoc('bip_kk', targetKK.id), { members: [...(targetKK.members||[]), memberToRestore], isModified: true, version: (targetKK.version||1)+1 });
-      } else {
-        await setDoc(getPublicDoc('bip_kk', arch.kkId || ('kk_' + arch.noKK)), { id: arch.kkId || ('kk_' + arch.noKK), noKK: arch.noKK, dusun: arch.dusun, kepalaKeluarga: memberToRestore.nama || '-', rtRw: '001/000', alamat: `DUSUN ${arch.dusun.toUpperCase()}`, kodePos: '83352', members: [memberToRestore], isNew: true, version: 1, updatedBy: state.currentAdmin?.fullName || 'Admin' });
-      }
-      await deleteDoc(getPublicDoc('bip_archive', archId));
-      state.selectedArchiveIds.delete(archId);
-      await writeAuditLog(arch.dusun, arch.noKK, memberToRestore.nik, memberToRestore.nama, 'Pulihkan Data', 'STATUS', arch.reason, 'AKTIF');
-      if (!silent) showToast(`${memberToRestore.nama || 'Data'} berhasil dipulihkan!`, 'success');
-    };
 
     function renderArchiveView() {
-      const tabs = document.getElementById('archive-dusun-tabs');
-      if (tabs) {
-        tabs.innerHTML = ['ALL', ...DUSUN_LIST].map(d => {
-          const active = state.archiveDusunFilter === d;
-          return `<button onclick="setArchiveDusunFilter('${d}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${active ? 'theme-btn-primary border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">${d==='ALL'?'Semua':d}</button>`;
+      const tabsEl = document.getElementById('archive-dusun-tabs');
+      if (tabsEl) {
+        const pills = [{ id: 'ALL', label: 'Semua Dusun', count: state.archivedMembers.length }]
+          .concat(DUSUN_LIST.map(d => ({ id: d, label: d, count: state.archivedMembers.filter(a => a.dusun === d).length })));
+        tabsEl.innerHTML = pills.map(p => {
+          const active = state.archiveDusunFilter === p.id;
+          return `<button type="button" onclick="setArchiveDusunFilter('${p.id}')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all flex items-center gap-1.5 ${active ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}">
+            <span>${p.label}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[9px] ${active ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'}">${p.count}</span>
+          </button>`;
         }).join('');
       }
+
       const q = (document.getElementById('archive-search-input')?.value || '').toLowerCase().trim();
-      const rf = document.getElementById('archive-reason-filter')?.value || 'ALL';
-      const list = state.archivedMembers
+      const rFilter = document.getElementById('archive-reason-filter')?.value || 'ALL';
+
+      const filtered = state.archivedMembers
         .filter(a => {
           if (state.archiveDusunFilter !== 'ALL' && a.dusun !== state.archiveDusunFilter) return false;
-          if (rf !== 'ALL' && !String(a.reason||'').includes(rf)) return false;
-          const { nik, nama } = getArchivedMemberData(a);
-          if (q && !(nama.toLowerCase().includes(q) || nik.includes(q) || String(a.noKK||'').includes(q) || String(a.note||'').toLowerCase().includes(q))) return false;
+          if (rFilter !== 'ALL' && !String(a.reason || '').includes(rFilter)) return false;
+          if (q) {
+            const info = getArchiveMemberInfo(a);
+            const hay = `${info.nama} ${info.nik} ${a.noKK||''} ${info.note} ${a.deletedBy||''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
           return true;
         })
-        .sort((a, b) => parseArchiveTimeMs(b) - parseArchiveTimeMs(a));
+        .sort((a, b) => (Number(b.deletedAtMs || 0) - Number(a.deletedAtMs || 0)));
 
-      lastVisibleArchiveIds = list.filter(a => canAccessDusun(a.dusun)).map(a => a.id);
+      document.getElementById('archive-total-badge').textContent = filtered.length;
+      document.getElementById('badge-archive-count').textContent = state.archivedMembers.length;
       updateArchiveSelectionUI();
 
-      document.getElementById('badge-archive-count').textContent = state.archivedMembers.length;
-      document.getElementById('archive-total-badge').textContent = state.archivedMembers.length;
-      const tbody = document.getElementById('archive-tbody'); if (!tbody) return;
-      if (!list.length) { tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">Tidak ada arsip data yang cocok.</td></tr>`; return; }
-      tbody.innerHTML = list.map(a => {
-        const { nik, nama } = getArchivedMemberData(a);
-        const perm = canAccessDusun(a.dusun);
+      const tbody = document.getElementById('archive-tbody');
+      if (!tbody) return;
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400">Tidak ada data arsip penghapusan${state.archiveDusunFilter !== 'ALL' ? ` di Dusun ${state.archiveDusunFilter}` : ''}.</td></tr>`;
+        return;
+      }
+
+      const masterCb = document.getElementById('master-archive-checkbox');
+      if (masterCb) {
+        const selVis = filtered.filter(a => state.selectedArchiveIds.has(a.id)).length;
+        masterCb.checked = filtered.length > 0 && selVis === filtered.length;
+        masterCb.indeterminate = selVis > 0 && selVis < filtered.length;
+      }
+
+      tbody.innerHTML = filtered.map((a, idx) => {
         const checked = state.selectedArchiveIds.has(a.id);
-        return `
-        <tr class="${checked ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : ''} hover:bg-rose-50/30 dark:hover:bg-slate-800/40 whitespace-nowrap">
-          <td class="py-2.5 px-2.5 text-center">${perm ? `<input type="checkbox" ${checked?'checked':''} onchange="toggleArchiveSelection('${a.id}', this.checked)" class="w-4 h-4 rounded border-slate-300 cursor-pointer accent-emerald-600" />` : ''}</td>
-          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">${a.reason}</span><span class="block text-[10px] text-slate-400 mt-0.5">${a.deletedAt||'-'}</span></td>
-          <td class="py-2.5 px-3 font-mono font-bold">${nik||'-'}</td>
-          <td class="py-2.5 px-3 font-bold">${nama||'-'}</td>
-          <td class="py-2.5 px-3 font-mono">${a.noKK||'-'}</td>
-          <td class="py-2.5 px-3 font-semibold">${a.dusun}</td>
-          <td class="py-2.5 px-3 text-slate-500">${a.note||'-'}<span class="block text-[10px]">Oleh: ${a.deletedBy||'-'}</span></td>
-          <td class="py-2.5 px-3 text-right space-x-1">
-            <button onclick="viewOriginKKFromArchive('${a.kkId||''}','${a.noKK||''}')" title="Lihat KK Asal" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-bold text-[11px]"><i class="fa-solid fa-house-user mr-1"></i>KK Asal</button>
-            ${perm?`<button onclick="restoreArchivedMember('${a.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"><i class="fa-solid fa-rotate-left mr-1"></i>Pulihkan</button>`:''}
+        const info = getArchiveMemberInfo(a);
+        const latestBadge = idx === 0 ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-[9px] font-bold">TERBARU</span>` : '';
+        return `<tr class="${checked ? 'bg-emerald-50/70 dark:bg-emerald-950/30' : ''} hover:bg-slate-50 dark:hover:bg-slate-800/50">
+          <td class="py-2.5 px-2.5 text-center"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleArchiveSelection('${a.id}', this.checked)" class="w-4 h-4 rounded border-slate-300 cursor-pointer accent-emerald-600" /></td>
+          <td class="py-2.5 px-3 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">${a.reason || '-'}</span>${latestBadge}
+            <div class="text-[10px] text-slate-500 mt-0.5 font-medium">${a.deletedAt || '-'}</div>
+          </td>
+          <td class="py-2.5 px-3 font-mono font-bold whitespace-nowrap">${maskSensitiveId(info.nik, a.dusun)}</td>
+          <td class="py-2.5 px-3 font-bold text-slate-800 dark:text-white">${info.nama || '-'}</td>
+          <td class="py-2.5 px-3 font-mono whitespace-nowrap">${maskSensitiveId(a.noKK, a.dusun)}</td>
+          <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded theme-badge-soft font-bold text-[10px]">${a.dusun || '-'}</span></td>
+          <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">${info.note || '-'}<br/><span class="text-[10px] text-slate-400">Oleh: ${a.deletedBy || '-'}</span></td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" onclick="openOriginKKFromArchive('${a.id}')" title="Lihat KK Asal" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-[11px] transition-all"><i class="fa-solid fa-house-user mr-1"></i>Asal KK</button>
+              ${canAccessDusun(a.dusun)
+                ? `<button type="button" onclick="restoreArchivedMember('${a.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition-all"><i class="fa-solid fa-rotate-left mr-1"></i>Pulihkan</button>`
+                : `<span class="text-[10px] text-slate-400">Terkunci</span>`}
+            </div>
           </td>
         </tr>`;
       }).join('');
     }
 
+    async function restoreOneArchiveDoc(a) {
+      if (!a) return false;
+      const info = getArchiveMemberInfo(a);
+      if (!info.nik && !info.nama) return false;
+      const targetKKId = a.kkId || `kk-${String(a.noKK || '').replace(/[^0-9]/g, '')}`;
+      let kk = state.kkList.find(k => k.id === targetKKId || (a.noKK && k.noKK === a.noKK));
+      const nowStr = new Date().toLocaleString('id-ID');
+      const restoredMember = {
+        ...info.member,
+        id: info.member.id || `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        nik: info.nik,
+        nama: info.nama
+      };
+
+      if (kk) {
+        const existingMembers = Array.isArray(kk.members) ? kk.members : [];
+        const alreadyIn = existingMembers.some(m => (restoredMember.id && m.id === restoredMember.id) || (restoredMember.nik && m.nik === restoredMember.nik));
+        const newMembers = alreadyIn ? existingMembers : [...existingMembers, restoredMember];
+        await setDoc(getPublicDoc('bip_kk', kk.id), {
+          members: newMembers,
+          version: (kk.version || 1) + 1,
+          updatedBy: state.currentAdmin?.fullName || 'Admin',
+          updatedAt: nowStr
+        }, { merge: true });
+      } else {
+        await setDoc(getPublicDoc('bip_kk', targetKKId), {
+          id: targetKKId,
+          noKK: String(a.noKK || '-'),
+          dusun: a.dusun || 'Klui',
+          rtRw: a.rtRw || '001/000',
+          alamat: a.alamat || '-',
+          kodePos: a.kodePos || '83352',
+          kepalaKeluarga: a.kepalaKeluarga || restoredMember.nama || '-',
+          version: 1,
+          isNew: false,
+          members: [restoredMember],
+          updatedBy: state.currentAdmin?.fullName || 'Admin',
+          updatedAt: nowStr
+        });
+      }
+      await deleteDoc(getPublicDoc('bip_archive', a.id));
+      state.archivedMembers = state.archivedMembers.filter(x => x.id !== a.id);
+      await writeAuditLog(a.dusun, a.noKK, restoredMember.nik, restoredMember.nama, 'Pulihkan Data', 'STATUS', a.reason || 'Arsip', 'Aktif');
+      return true;
+    }
+
+    window.restoreArchivedMember = async function (archiveId) {
+      const a = state.archivedMembers.find(x => x.id === archiveId);
+      if (!a) {
+        showToast('Data arsip tidak ditemukan.', 'warning');
+        return;
+      }
+      if (!canAccessDusun(a.dusun)) {
+        showToast(`Anda tidak memiliki izin memulihkan data Dusun ${a.dusun}.`, 'error');
+        return;
+      }
+      try {
+        const info = getArchiveMemberInfo(a);
+        const ok = await restoreOneArchiveDoc(a);
+        if (!ok) {
+          showToast('Data arsip tidak lengkap untuk dipulihkan.', 'warning');
+          return;
+        }
+        state.selectedArchiveIds.delete(archiveId);
+        renderArchiveView();
+        renderCompareView();
+        renderDashboard();
+        showToast(`${info.nama || 'Data'} berhasil dipulihkan dan dihapus dari arsip!`, 'success');
+      } catch (err) {
+        console.error('Gagal memulihkan arsip:', err);
+        showToast('Gagal memulihkan data: ' + (err.message || err), 'error');
+      }
+    };
+
+    window.restoreSelectedArchives = async function () {
+      const targets = state.archivedMembers.filter(a => state.selectedArchiveIds.has(a.id) && canAccessDusun(a.dusun));
+      if (!targets.length) {
+        showToast('Pilih minimal 1 data arsip yang dapat Anda akses.', 'warning');
+        return;
+      }
+      let ok = 0;
+      for (const a of targets) {
+        try {
+          await restoreOneArchiveDoc(a);
+          state.selectedArchiveIds.delete(a.id);
+          ok++;
+        } catch (err) {
+          console.error('Gagal memulihkan sebagian arsip:', err);
+        }
+      }
+      renderArchiveView();
+      renderCompareView();
+      renderDashboard();
+      if (ok > 0) {
+        showToast(`${ok} data penduduk berhasil dipulihkan dan dihapus dari arsip!`, 'success');
+      } else {
+        showToast('Gagal memulihkan data terpilih.', 'error');
+      }
+    };
+
+    // ==================== DETAIL KK & CRUD ANGGOTA ====================
+    window.openKKDetailModal = function (kkId, silent = false) {
+      const kk = state.kkList.find(k => k.id === kkId); if (!kk) return;
+      state.selectedKKId = kkId;
+      document.getElementById('modal-kk-title').textContent = `No. KK: ${maskSensitiveId(kk.noKK, kk.dusun)}`;
+      document.getElementById('modal-kk-subtitle').textContent = `${kk.kepalaKeluarga} • Dusun ${kk.dusun}`;
+      document.getElementById('detail-kk-kepala').textContent = kk.kepalaKeluarga;
+      document.getElementById('detail-kk-alamat').textContent = kk.alamat;
+      document.getElementById('detail-kk-dusun').textContent = kk.dusun;
+      document.getElementById('detail-kk-rtrw').textContent = kk.rtRw;
+      document.getElementById('detail-kk-version').textContent = `v${kk.version||1}`;
+      const perm = canAccessDusun(kk.dusun);
+      document.getElementById('detail-members-tbody').innerHTML = (kk.members||[]).map((m,i) => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+          <td class="py-2 px-3">${i+1}</td><td class="py-2 px-3 font-mono font-bold">${maskSensitiveId(m.nik, kk.dusun)}</td><td class="py-2 px-3 font-bold">${m.nama}</td>
+          <td class="py-2 px-3">${m.jk}</td><td class="py-2 px-3">${m.tmptLhr||'-'}</td><td class="py-2 px-3">${m.tglLhr||'-'}</td>
+          <td class="py-2 px-3">${m.gDrh||'-'}</td><td class="py-2 px-3">${m.agama||'-'}</td><td class="py-2 px-3">${m.status||'-'}</td>
+          <td class="py-2 px-3">${m.hubKel||'-'}</td><td class="py-2 px-3">${m.pendidikan||'-'}</td><td class="py-2 px-3">${m.pekerjaan||'-'}</td>
+          <td class="py-2 px-3">${m.namaIbu||'-'}</td><td class="py-2 px-3">${m.namaAyah||'-'}</td><td class="py-2 px-3">${m.ket||'-'}</td>
+          <td class="py-2 px-3 text-right sticky right-0 bg-white dark:bg-slate-900 space-x-1">
+            ${perm ? `<button onclick="openMemberFormModal('${m.id}')" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-[11px]">Edit</button><button onclick="openDeleteMemberModal('${m.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[11px]">Hapus</button>` : '<span class="text-slate-400">Terkunci</span>'}
+          </td>
+        </tr>`).join('');
+      if (!silent) document.getElementById('modal-kk-detail').classList.remove('hidden');
+    };
+
+    window.openAddKKModal = () => {
+      document.getElementById('kk-form').reset(); document.getElementById('kf-mode').value = 'ADD';
+      document.getElementById('kf-id').value = ''; document.getElementById('kf-initial-member-section').classList.remove('hidden');
+      document.getElementById('modal-kk-form').classList.remove('hidden');
+    };
+    window.openEditKKInfoModal = () => {
+      const kk = state.kkList.find(k => k.id === state.selectedKKId); if (!kk) return;
+      document.getElementById('kf-mode').value = 'EDIT'; document.getElementById('kf-id').value = kk.id;
+      document.getElementById('kf-nokk').value = kk.noKK; document.getElementById('kf-kepala').value = kk.kepalaKeluarga;
+      document.getElementById('kf-dusun').value = kk.dusun; document.getElementById('kf-rtrw').value = kk.rtRw;
+      document.getElementById('kf-alamat').value = kk.alamat; document.getElementById('kf-kodepos').value = kk.kodePos||'83352';
+      document.getElementById('kf-initial-member-section').classList.add('hidden');
+      document.getElementById('modal-kk-form').classList.remove('hidden');
+    };
+    window.saveKKForm = async (e) => {
+      e.preventDefault();
+      const mode = document.getElementById('kf-mode').value;
+      const noKK = document.getElementById('kf-nokk').value.replace(/[^0-9]/g,'');
+      if (noKK.length !== 16) { showToast('No. KK wajib 16 digit!', 'error'); return; }
+      const dusun = document.getElementById('kf-dusun').value;
+      const kepala = document.getElementById('kf-kepala').value.trim().toUpperCase();
+      const rtRw = document.getElementById('kf-rtrw').value.trim();
+      const alamat = document.getElementById('kf-alamat').value.trim().toUpperCase();
+      const kodePos = document.getElementById('kf-kodepos').value.trim() || '83352';
+      if (mode === 'ADD') {
+        const nik = document.getElementById('kf-head-nik').value.replace(/[^0-9]/g,'');
+        if (nik.length !== 16) { showToast('NIK Kepala Keluarga wajib 16 digit!', 'error'); return; }
+        const dup = findDuplicateNik(nik); if (dup) { showToast(`NIK duplikat dengan ${dup.nama}!`, 'error'); return; }
+        const kkId = `kk-${noKK}`;
+        await setDoc(getPublicDoc('bip_kk', kkId), { id: kkId, noKK, dusun, rtRw, alamat, kodePos, kepalaKeluarga: kepala, version: 1, isNew: true, updatedBy: state.currentAdmin.fullName, updatedAt: new Date().toLocaleString('id-ID'), members: [{ id: `m-${Date.now()}`, nik, nama: kepala, jk: document.getElementById('kf-head-jk').value, tmptLhr: document.getElementById('kf-head-tmpt').value.toUpperCase(), tglLhr: document.getElementById('kf-head-tgl').value, gDrh:'Tdk Th', agama:'ISLAM', status:'KAWIN', hubKel:'KEPALA KELUARGA', pendidikan: document.getElementById('kf-head-pend').value, pekerjaan: document.getElementById('kf-head-pek').value, namaIbu: document.getElementById('kf-head-ibu').value.toUpperCase(), namaAyah: document.getElementById('kf-head-ayah').value.toUpperCase(), ket:'', isNew:true }] });
+        showToast('KK Baru berhasil ditambahkan!', 'success');
+      } else {
+        const id = document.getElementById('kf-id').value;
+        await updateDoc(getPublicDoc('bip_kk', id), { noKK, dusun, rtRw, alamat, kodePos, kepalaKeluarga: kepala, isModified: true, updatedBy: state.currentAdmin.fullName, updatedAt: new Date().toLocaleString('id-ID') });
+        showToast('Info KK diperbarui!', 'success');
+      }
+      closeModal('modal-kk-form');
+    };
+
+    window.openMemberFormModal = (mId) => {
+      const kk = state.kkList.find(k => k.id === state.selectedKKId); if (!kk) return;
+      document.getElementById('member-form').reset(); document.getElementById('mf-member-id').value = mId||'';
+      if (mId) {
+        const m = kk.members.find(x => x.id === mId); if (!m) return;
+        document.getElementById('mf-nik').value = m.nik; document.getElementById('mf-nama').value = m.nama;
+        document.getElementById('mf-jk').value = m.jk; document.getElementById('mf-tmpt').value = m.tmptLhr||'';
+        document.getElementById('mf-tgl').value = m.tglLhr||''; document.getElementById('mf-gdrh').value = m.gDrh||'Tdk Th';
+        document.getElementById('mf-agama').value = m.agama||'ISLAM'; document.getElementById('mf-status').value = m.status||'KAWIN';
+        document.getElementById('mf-hubkel').value = m.hubKel||'ANAK'; document.getElementById('mf-pendidikan').value = m.pendidikan||'';
+        document.getElementById('mf-pekerjaan').value = m.pekerjaan||''; document.getElementById('mf-ibu').value = m.namaIbu||'';
+        document.getElementById('mf-ayah').value = m.namaAyah||''; document.getElementById('mf-ket').value = m.ket||'';
+      }
+      validateDigitField('mf-nik', 'mf-nik-counter', 'mf-nik-bar', 'mf-nik-msg', 'NIK');
+      document.getElementById('modal-member-form').classList.remove('hidden');
+    };
+    window.saveMemberForm = async (e) => {
+      e.preventDefault();
+      const kk = state.kkList.find(k => k.id === state.selectedKKId); if (!kk) return;
+      const mId = document.getElementById('mf-member-id').value;
+      const nik = document.getElementById('mf-nik').value.replace(/[^0-9]/g,'');
+      if (nik.length !== 16) { showToast('NIK wajib 16 digit!', 'error'); return; }
+      const dup = findDuplicateNik(nik, mId||null); if (dup) { showToast(`NIK duplikat dengan ${dup.nama}!`, 'error'); return; }
+      const obj = { id: mId || `m-${Date.now()}`, nik, nama: document.getElementById('mf-nama').value.toUpperCase(), jk: document.getElementById('mf-jk').value, tmptLhr: document.getElementById('mf-tmpt').value.toUpperCase(), tglLhr: document.getElementById('mf-tgl').value, gDrh: document.getElementById('mf-gdrh').value, agama: document.getElementById('mf-agama').value, status: document.getElementById('mf-status').value, hubKel: document.getElementById('mf-hubkel').value, pendidikan: document.getElementById('mf-pendidikan').value, pekerjaan: document.getElementById('mf-pekerjaan').value, namaIbu: document.getElementById('mf-ibu').value.toUpperCase(), namaAyah: document.getElementById('mf-ayah').value.toUpperCase(), ket: document.getElementById('mf-ket').value };
+      const members = [...(kk.members||[])];
+      if (mId) { const i = members.findIndex(x => x.id === mId); if (i>=0) members[i] = { ...members[i], ...obj, changedFields: ['nik','nama'] }; }
+      else { obj.isNew = true; members.push(obj); }
+      await updateDoc(getPublicDoc('bip_kk', kk.id), { members, isModified: true, version: (kk.version||1)+1, updatedBy: state.currentAdmin.fullName, updatedAt: new Date().toLocaleString('id-ID') });
+      closeModal('modal-member-form'); showToast('Data anggota disimpan!', 'success');
+    };
+
+    window.openDeleteMemberModal = (mId) => {
+      const kk = state.kkList.find(k => k.id === state.selectedKKId); const m = kk?.members?.find(x => x.id === mId); if (!m) return;
+      document.getElementById('del-member-id').value = mId; document.getElementById('del-member-name').textContent = m.nama; document.getElementById('del-member-nik').textContent = `NIK: ${m.nik}`;
+      document.getElementById('modal-delete-member').classList.remove('hidden');
+    };
+    window.confirmDeleteMember = async () => {
+      const kk = state.kkList.find(k => k.id === state.selectedKKId); const mId = document.getElementById('del-member-id').value;
+      const m = kk?.members?.find(x => x.id === mId); if (!m) return;
+      const reason = document.querySelector('input[name="del-reason"]:checked').value;
+      const note = document.getElementById('del-note').value.trim();
+      const aid = `arc-${Date.now()}`;
+      await setDoc(getPublicDoc('bip_archive', aid), { id: aid, kkId: kk.id, noKK: kk.noKK, dusun: kk.dusun, rtRw: kk.rtRw, alamat: kk.alamat, kodePos: kk.kodePos||'83352', kepalaKeluarga: kk.kepalaKeluarga, member: m, reason, note, deletedBy: state.currentAdmin.fullName, deletedAt: new Date().toLocaleString('id-ID'), deletedAtMs: Date.now() });
+      const rem = kk.members.filter(x => x.id !== mId);
+      if (rem.length) await updateDoc(getPublicDoc('bip_kk', kk.id), { members: rem, version: (kk.version||1)+1, updatedBy: state.currentAdmin.fullName });
+      else await deleteDoc(getPublicDoc('bip_kk', kk.id));
+      closeModal('modal-delete-member'); showToast(`${m.nama} dipindahkan ke arsip.`, 'info');
+    };
+
+    // ==================== PERBANDINGAN, RIWAYAT, VALIDASI ====================
     function computeComparisonData() {
       const snapMap = new Map();
-      state.originalSnapshot.forEach(k => (k.members||[]).forEach(m => snapMap.set(m.nik, { ...m, noKK: k.noKK, dusun: k.dusun })));
-      const out = [];
+      state.originalSnapshot.forEach(kk => (kk.members||[]).forEach(m => snapMap.set(m.nik, { member: m, kk })));
+      const curMap = new Map(); const results = [];
       state.kkList.forEach(kk => (kk.members||[]).forEach(m => {
+        curMap.set(m.nik, { member: m, kk });
         const old = snapMap.get(m.nik);
-        if (!old || m.isNew || kk.isNew) out.push({ status: 'NEW', nik: m.nik, nama: m.nama, noKK: kk.noKK, dusun: kk.dusun, diffs: [] });
+        if (!old || m.isNew) results.push({ status: 'NEW', nik: m.nik, nama: m.nama, noKK: kk.noKK, dusun: kk.dusun, summary: 'Penduduk / KK Baru', newMember: m });
         else {
-          const diffs = [];
-          BIP_COLUMNS.forEach(c => { if (String(old[c.key]||'') !== String(m[c.key]||'')) diffs.push({ col: c.label, old: old[c.key]||'-', now: m[c.key]||'-' }); });
-          out.push({ status: diffs.length || (m.changedFields?.length) ? 'MODIFIED' : 'UNCHANGED', nik: m.nik, nama: m.nama, noKK: kk.noKK, dusun: kk.dusun, diffs });
+          const diffs = BIP_COLUMNS.filter(c => String(old.member[c.key]||'') !== String(m[c.key]||'')).map(c => ({ label: c.label, oldVal: old.member[c.key]||'-', newVal: m[c.key]||'-' }));
+          if (diffs.length) results.push({ status: 'MODIFIED', nik: m.nik, nama: m.nama, noKK: kk.noKK, dusun: kk.dusun, summary: `${diffs.length} kolom berubah`, diffs, oldMember: old.member, newMember: m });
+          else results.push({ status: 'UNCHANGED', nik: m.nik, nama: m.nama, noKK: kk.noKK, dusun: kk.dusun, summary: 'Tetap', newMember: m });
         }
       }));
       state.archivedMembers.forEach(a => {
-        const { nik, nama } = getArchivedMemberData(a);
-        out.push({ status: 'DELETED', nik, nama, noKK: a.noKK, dusun: a.dusun, diffs: [{ col: 'HAPUS', old: 'AKTIF', now: a.reason }] });
+        const info = getArchiveMemberInfo(a);
+        results.push({ status: 'DELETED', nik: info.nik, nama: info.nama, noKK: a.noKK, dusun: a.dusun, summary: a.reason, note: info.note, deletedAt: a.deletedAt, deletedBy: a.deletedBy, newMember: info.member });
       });
-      return out;
+      return results;
     }
 
     let lastCompareList = [];
     window.openDiffDetailModal = function (idx) {
-      const r = lastCompareList[idx];
-      if (!r) return;
+      const c = lastCompareList[idx];
+      if (!c) return;
       const box = document.getElementById('diff-detail-content');
       if (!box) return;
-      const badgeCls = r.status === 'NEW' ? 'bg-emerald-100 text-emerald-800'
-        : r.status === 'MODIFIED' ? 'bg-amber-100 text-amber-800'
-        : r.status === 'DELETED' ? 'bg-rose-100 text-rose-800'
-        : 'bg-slate-100 text-slate-700';
-      const rowsHtml = r.diffs.length
-        ? r.diffs.map(d => `
-          <tr class="border-b border-slate-100 dark:border-slate-800">
-            <td class="py-2.5 px-3 font-bold text-slate-700 dark:text-slate-200">${d.col}</td>
-            <td class="py-2.5 px-3 text-rose-600 dark:text-rose-400 line-through">${d.old}</td>
-            <td class="py-2.5 px-3 font-bold text-emerald-700 dark:text-emerald-400"><span class="diff-highlight">${d.now}</span></td>
-          </tr>`).join('')
-        : `<tr><td colspan="3" class="py-4 px-3 text-center text-slate-500">${r.status === 'NEW' ? 'Data penduduk baru ditambahkan.' : 'Tidak ada perubahan kolom pada data ini.'}</td></tr>`;
+      const statusBadges = {
+        NEW: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+        MODIFIED: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+        DELETED: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
+        UNCHANGED: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+      };
+      let bodyHtml = '';
+      if (c.status === 'MODIFIED' && Array.isArray(c.diffs) && c.diffs.length) {
+        bodyHtml = `
+          <div class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                <tr><th class="py-2.5 px-3 font-bold">Kolom</th><th class="py-2.5 px-3 font-bold">Data Lama</th><th class="py-2.5 px-3 font-bold">Data Terbaru</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${c.diffs.map(d => `<tr><td class="py-2 px-3 font-bold">${d.label}</td><td class="py-2 px-3 text-rose-600 dark:text-rose-400 line-through">${d.oldVal}</td><td class="py-2 px-3 text-emerald-600 dark:text-emerald-400 font-bold">${d.newVal}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      } else if (c.status === 'DELETED') {
+        bodyHtml = `
+          <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 space-y-1">
+            <p class="font-bold text-rose-900 dark:text-rose-200">Alasan Hapus: ${c.summary || '-'}</p>
+            <p class="text-rose-700 dark:text-rose-300">Catatan: ${c.note || '-'}</p>
+            <p class="text-[11px] text-slate-500">Dihapus pada: ${c.deletedAt || '-'} oleh ${c.deletedBy || '-'}</p>
+          </div>`;
+      } else {
+        const m = c.newMember || {};
+        bodyHtml = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${BIP_COLUMNS.map(col => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700"><span class="block text-[10px] font-bold text-slate-400 uppercase">${col.label}</span><span class="font-semibold text-slate-800 dark:text-white">${m[col.key] || '-'}</span></div>`).join('')}
+          </div>`;
+      }
       box.innerHTML = `
-        <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-          <div><span class="text-slate-500 block text-[10px] uppercase font-bold">Nama Penduduk</span><span class="font-bold text-sm text-slate-900 dark:text-white">${r.nama}</span></div>
-          <div><span class="text-slate-500 block text-[10px] uppercase font-bold">Status</span><span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${r.status}</span></div>
-          <div><span class="text-slate-500 block text-[10px] uppercase font-bold">NIK</span><span class="font-mono font-bold">${r.nik || '-'}</span></div>
-          <div><span class="text-slate-500 block text-[10px] uppercase font-bold">No. KK & Dusun</span><span class="font-mono font-semibold">${r.noKK || '-'}</span> • ${r.dusun}</div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h4 class="text-sm font-extrabold text-slate-800 dark:text-white">${c.nama || '-'}</h4>
+            <p class="font-mono text-[11px] text-slate-500">NIK: ${maskSensitiveId(c.nik, c.dusun)} • KK: ${maskSensitiveId(c.noKK, c.dusun)} (${c.dusun || '-'})</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${statusBadges[c.status] || statusBadges.UNCHANGED}">${c.status}</span>
         </div>
-        <div class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
-              <tr><th class="py-2.5 px-3 font-bold">Kolom</th><th class="py-2.5 px-3 font-bold">Data Lama</th><th class="py-2.5 px-3 font-bold">Data Terbaru</th></tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-        </div>`;
-      document.getElementById('modal-diff-detail')?.classList.remove('hidden');
+        ${bodyHtml}`;
+      document.getElementById('modal-diff-detail').classList.remove('hidden');
     };
 
-    window.setCompareFilter = function (f) {
-      state.compareFilter = f;
-      document.querySelectorAll('.cmp-filter-btn').forEach(b => b.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-400'));
-      document.getElementById(`cmp-btn-${f}`)?.classList.add('ring-2', 'ring-offset-1', 'ring-slate-400');
-      renderCompareView();
-    };
+    window.setCompareFilter = (f) => { state.compareFilter = f; renderCompareView(); };
     function renderCompareView() {
       const all = computeComparisonData();
-      const chg = all.filter(x => x.status !== 'UNCHANGED').length;
+      const chg = all.filter(c => c.status !== 'UNCHANGED').length;
       document.getElementById('badge-changes-count').textContent = chg;
-      const bb = document.getElementById('bnav-changes-badge'); if (bb) { bb.textContent = chg; bb.classList.toggle('hidden', chg === 0); }
-      const list = all.filter(x => (state.activeDusun === 'ALL' || x.dusun === state.activeDusun) && (state.compareFilter === 'ALL' || x.status === state.compareFilter));
-      lastCompareList = list.slice(0, 200);
+      const bnav = document.getElementById('bnav-changes-badge'); if (bnav) { bnav.textContent = chg; bnav.classList.toggle('hidden', chg === 0); }
+      const list = all.filter(c => (state.activeDusun==='ALL'||c.dusun===state.activeDusun) && (state.compareFilter==='ALL'||c.status===state.compareFilter)).slice(0,200);
+      lastCompareList = list;
       const tbody = document.getElementById('compare-tbody'); if (!tbody) return;
-      if (!lastCompareList.length) { tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada data perbandingan.</td></tr>`; return; }
-      tbody.innerHTML = lastCompareList.map((r, idx) => {
-        const badgeCls = r.status === 'NEW' ? 'bg-emerald-100 text-emerald-800'
-          : r.status === 'MODIFIED' ? 'bg-amber-100 text-amber-800'
-          : r.status === 'DELETED' ? 'bg-rose-100 text-rose-800'
-          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
-        return `
-        <tr class="whitespace-nowrap hover:bg-slate-50 dark:hover:bg-slate-800/40">
-          <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${badgeCls}">${r.status}</span></td>
-          <td class="py-2.5 px-4 font-mono font-bold">${r.nik || '-'}</td>
-          <td class="py-2.5 px-4 font-bold">${r.nama || '-'}</td>
-          <td class="py-2.5 px-4">${r.noKK} • ${r.dusun}</td>
-          <td class="py-2.5 px-4 text-slate-500">${r.diffs.length ? r.diffs.map(d => d.col).join(', ') : (r.status === 'NEW' ? 'Data Baru' : 'Tetap')}</td>
-          <td class="py-2.5 px-4 text-right"><button onclick="openDiffDetailModal(${idx})" class="px-3 py-1.5 rounded-xl theme-btn-primary font-bold text-xs"><i class="fa-solid fa-eye mr-1"></i>Detail</button></td>
-        </tr>`;
-      }).join('');
+      tbody.innerHTML = list.length ? list.map((c, idx) => `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+        <td class="py-2.5 px-4 font-bold text-[10px]">${c.status}</td>
+        <td class="py-2.5 px-4 font-mono">${maskSensitiveId(c.nik, c.dusun)}</td>
+        <td class="py-2.5 px-4 font-bold">${c.nama || '-'}</td>
+        <td class="py-2.5 px-4">${maskSensitiveId(c.noKK, c.dusun)}<br/><span class="text-[10px] theme-text font-bold">${c.dusun}</span></td>
+        <td class="py-2.5 px-4">${c.summary}</td>
+        <td class="py-2.5 px-4 text-right whitespace-nowrap">
+          <button type="button" onclick="openDiffDetailModal(${idx})" class="px-3 py-1 rounded-xl theme-btn-primary font-bold text-[11px] shadow-sm">
+            <i class="fa-solid fa-eye mr-1"></i>Detail
+          </button>
+        </td>
+      </tr>`).join('') : `<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada data perbandingan.</td></tr>`;
     }
 
-    function renderHistoryView() {
-      const kw = (document.getElementById('log-filter-admin')?.value || '').toLowerCase().trim();
-      const fd = document.getElementById('log-filter-dusun')?.value || 'ALL';
-      const ft = document.getElementById('log-filter-type')?.value || 'ALL';
-      const list = state.historyLogs.filter(l => {
-        if (fd !== 'ALL' && l.dusun !== fd) return false;
-        if (ft !== 'ALL' && l.jenisAktivitas !== ft) return false;
-        if (kw && !`${l.adminName} ${l.nik} ${l.namaPenduduk} ${l.jenisAktivitas}`.toLowerCase().includes(kw)) return false;
+    function getFilteredAuditLogs() {
+      const q = (document.getElementById('log-filter-admin')?.value || '').toLowerCase().trim();
+      const df = document.getElementById('log-filter-dusun')?.value || 'ALL';
+      const tf = document.getElementById('log-filter-type')?.value || 'ALL';
+      const sd = document.getElementById('log-filter-start')?.value || '';
+      const ed = document.getElementById('log-filter-end')?.value || '';
+      return state.historyLogs.filter(l => {
+        if (df !== 'ALL' && l.dusun !== df) return false;
+        if (tf !== 'ALL' && l.jenisAktivitas !== tf) return false;
+        if (sd && l.isoDate && l.isoDate < sd) return false;
+        if (ed && l.isoDate && l.isoDate > ed) return false;
+        if (q) {
+          const hay = `${l.adminName||''} ${l.namaPenduduk||''} ${l.nik||''} ${l.noKK||''} ${l.jenisAktivitas||''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       });
-      document.getElementById('total-audit-logs-count').textContent = state.historyLogs.length;
-      const tbody = document.getElementById('history-tbody'); if (!tbody) return;
-      if (!list.length) { tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada catatan aktivitas.</td></tr>`; return; }
-      tbody.innerHTML = list.slice(0, 200).map(l => `
-        <tr class="whitespace-nowrap hover:bg-slate-50 dark:hover:bg-slate-800/40">
-          <td class="py-2 px-3 text-[11px] text-slate-500">${l.waktu}</td><td class="py-2 px-3 font-bold">${l.adminName}</td>
-          <td class="py-2 px-3">${l.dusun}</td><td class="py-2 px-3 font-mono">${l.noKK}</td>
-          <td class="py-2 px-3">${l.nik} • ${l.namaPenduduk}</td><td class="py-2 px-3 font-semibold theme-text">${l.jenisAktivitas}</td>
-          <td class="py-2 px-3">${l.kolom}</td><td class="py-2 px-3">${l.oldVal} → ${l.newVal}</td>
-        </tr>`).join('');
     }
 
-    window.runValidationChecks = function () {
-      const issues = []; const seenNik = new Map();
+    window.renderHistoryView = function () {
+      const list = getFilteredAuditLogs();
+      document.getElementById('total-audit-logs-count').textContent = list.length;
+      const tbody = document.getElementById('history-tbody'); if (!tbody) return;
+      tbody.innerHTML = list.length ? list.slice(0,150).map(l => `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+        <td class="py-2 px-3 whitespace-nowrap text-[11px]">${l.waktu||'-'}</td>
+        <td class="py-2 px-3 font-bold">${l.adminName||'-'}</td>
+        <td class="py-2 px-3">${l.dusun||'-'}</td>
+        <td class="py-2 px-3 font-mono">${maskSensitiveId(l.noKK, l.dusun)}</td>
+        <td class="py-2 px-3"><strong>${l.namaPenduduk||'-'}</strong><br/><span class="font-mono text-[10px] text-slate-400">${maskSensitiveId(l.nik, l.dusun)}</span></td>
+        <td class="py-2 px-3 font-semibold">${l.jenisAktivitas||'-'}</td>
+        <td class="py-2 px-3">${l.kolom||'-'}</td>
+        <td class="py-2 px-3 text-[11px]"><span class="text-slate-400 line-through">${l.oldVal||'-'}</span> → <strong class="text-emerald-600">${l.newVal||'-'}</strong></td>
+      </tr>`).join('') : `<tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada riwayat aktivitas.</td></tr>`;
+    };
+
+    window.exportAuditLogExcel = async function () {
+      const list = getFilteredAuditLogs();
+      if (!list.length) { showToast('Tidak ada data riwayat aktivitas untuk diekspor.', 'warning'); return; }
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Audit Log SI-BIP');
+      ws.columns = [
+        { header: 'Waktu', key: 'waktu', width: 22 },
+        { header: 'Pelaku (Admin)', key: 'adminName', width: 20 },
+        { header: 'Dusun', key: 'dusun', width: 15 },
+        { header: 'No. KK', key: 'noKK', width: 20 },
+        { header: 'NIK', key: 'nik', width: 20 },
+        { header: 'Nama Penduduk', key: 'namaPenduduk', width: 24 },
+        { header: 'Aktivitas', key: 'jenisAktivitas', width: 20 },
+        { header: 'Kolom', key: 'kolom', width: 15 },
+        { header: 'Sebelum', key: 'oldVal', width: 20 },
+        { header: 'Sesudah', key: 'newVal', width: 20 }
+      ];
+      ws.getRow(1).font = { bold: true };
+      list.forEach(l => ws.addRow({
+        waktu: l.waktu || '-', adminName: l.adminName || '-', dusun: l.dusun || '-',
+        noKK: String(l.noKK || '-'), nik: String(l.nik || '-'), namaPenduduk: l.namaPenduduk || '-',
+        jenisAktivitas: l.jenisAktivitas || '-', kolom: l.kolom || '-', oldVal: l.oldVal || '-', newVal: l.newVal || '-'
+      }));
+      triggerDownload(await wb.xlsx.writeBuffer(), `Audit_Log_SIBIP_${new Date().toISOString().slice(0,10)}.xlsx`);
+      showToast(`Berhasil mengunduh ${list.length} baris log (Excel)!`, 'success');
+    };
+
+    window.exportAuditLogPDF = function () {
+      const list = getFilteredAuditLogs();
+      if (!list.length) { showToast('Tidak ada data riwayat aktivitas untuk diekspor.', 'warning'); return; }
+      const { jsPDF } = window.jspdf;
+      const docPdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      docPdf.setFont('helvetica', 'bold'); docPdf.setFontSize(13);
+      docPdf.text('AUDIT LOG & RIWAYAT AKTIVITAS - SI-BIP DESA BABUSSALAM', 14, 14);
+      docPdf.setFont('helvetica', 'normal'); docPdf.setFontSize(8);
+      docPdf.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}  |  Total: ${list.length} aktivitas`, 14, 19);
+      docPdf.autoTable({
+        startY: 23,
+        head: [['Waktu', 'Pelaku', 'Dusun', 'No. KK', 'NIK & Nama', 'Aktivitas', 'Kolom', 'Sebelum → Sesudah']],
+        body: list.slice(0, 500).map(l => [
+          l.waktu||'-', l.adminName||'-', l.dusun||'-', l.noKK||'-',
+          `${l.namaPenduduk||'-'}\n${l.nik||'-'}`, l.jenisAktivitas||'-', l.kolom||'-',
+          `${l.oldVal||'-'} → ${l.newVal||'-'}`
+        ]),
+        styles: { fontSize: 6.5, cellPadding: 1.8 },
+        headStyles: { fillColor: [30, 41, 59], fontSize: 7 }
+      });
+      docPdf.save(`Audit_Log_SIBIP_${new Date().toISOString().slice(0,10)}.pdf`);
+      showToast(`Berhasil mengunduh ${Math.min(500, list.length)} baris log (PDF)!`, 'success');
+    };
+
+    window.toggleExportButtons = () => {
+      const checked = Boolean(document.getElementById('confirm-finalization-check')?.checked);
+      const btnDusun = document.getElementById('btn-export-dusun');
+      const btnAll = document.getElementById('btn-export-all');
+      if (btnDusun) btnDusun.disabled = !checked;
+      if (btnAll) btnAll.disabled = !checked;
+    };
+
+    window.runValidationChecks = () => {
+      const box = document.getElementById('validation-summary-box');
+      const container = document.getElementById('validation-issues-container');
+      const tbody = document.getElementById('validation-issues-tbody');
+      if (!box || !container || !tbody) return;
+
+      const issues = [];
+      const seenNiks = new Map();
+
       state.kkList.forEach(kk => {
-        if (!/^\d{16}$/.test(kk.noKK || '')) issues.push({ level: 'ERROR', dusun: kk.dusun, ref: kk.noKK, msg: 'Nomor KK tidak tepat 16 digit.', kkId: kk.id });
-        (kk.members || []).forEach(m => {
-          if (!/^\d{16}$/.test(m.nik || '')) issues.push({ level: 'ERROR', dusun: kk.dusun, ref: m.nama, msg: `NIK tidak 16 digit (${m.nik}).`, kkId: kk.id });
-          if (seenNik.has(m.nik)) issues.push({ level: 'ERROR', dusun: kk.dusun, ref: m.nama, msg: `NIK duplikat (${m.nik}) dengan ${seenNik.get(m.nik)}.`, kkId: kk.id });
-          else seenNik.set(m.nik, m.nama);
+        if (!kk.members?.length) return;
+        const cleanKK = String(kk.noKK || '').replace(/[^0-9]/g, '');
+        if (cleanKK.length !== 16) {
+          issues.push({ level: 'ERROR', dusun: kk.dusun, noKK: kk.noKK, msg: `Nomor KK tidak 16 digit (${cleanKK.length} digit).`, kkId: kk.id });
+        }
+        kk.members.forEach(m => {
+          const cleanNik = String(m.nik || '').replace(/[^0-9]/g, '');
+          if (cleanNik.length !== 16) {
+            issues.push({ level: 'ERROR', dusun: kk.dusun, noKK: kk.noKK, msg: `NIK a.n. ${m.nama || '-'} tidak 16 digit (${cleanNik.length} digit).`, kkId: kk.id });
+          } else if (seenNiks.has(cleanNik)) {
+            const prev = seenNiks.get(cleanNik);
+            issues.push({ level: 'DUPLIKAT', dusun: kk.dusun, noKK: kk.noKK, msg: `NIK duplikat (${cleanNik}) a.n. ${m.nama || '-'} juga ada di Dusun ${prev.dusun} (KK ${prev.noKK}).`, kkId: kk.id });
+          } else {
+            seenNiks.set(cleanNik, { dusun: kk.dusun, noKK: kk.noKK, nama: m.nama });
+          }
         });
       });
-      const box = document.getElementById('validation-summary-box');
-      const con = document.getElementById('validation-issues-container');
-      const tb = document.getElementById('validation-issues-tbody');
+
       if (!issues.length) {
-        box.className = 'p-4 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-900 font-bold text-xs';
-        box.textContent = 'Semua data valid! Tidak ditemukan kesalahan NIK / No. KK.';
-        con.classList.add('hidden');
+        box.className = 'p-4 rounded-xl border bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2.5';
+        box.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 text-lg"></i><span>Semua data valid! Tidak ditemukan NIK/No. KK bermasalah maupun duplikat.</span>`;
+        container.classList.add('hidden');
+        tbody.innerHTML = '';
       } else {
-        box.className = 'p-4 rounded-xl border bg-amber-50 border-amber-200 text-amber-900 font-bold text-xs';
-        box.textContent = `Ditemukan ${issues.length} temuan validasi yang perlu diperiksa.`;
-        con.classList.remove('hidden');
-        tb.innerHTML = issues.map(is => `<tr><td class="py-2 px-4 font-bold text-rose-600">${is.level}</td><td class="py-2 px-4">${is.dusun} • ${is.ref}</td><td class="py-2 px-4">${is.msg}</td><td class="py-2 px-4 text-right"><button onclick="openKKDetailModal('${is.kkId}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Perbaiki</button></td></tr>`).join('');
+        box.className = 'p-4 rounded-xl border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold flex items-center gap-2.5';
+        box.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600 text-lg"></i><span>Ditemukan <strong>${issues.length}</strong> temuan yang perlu diperiksa sebelum ekspor final.</span>`;
+        container.classList.remove('hidden');
+        tbody.innerHTML = issues.slice(0, 200).map(it => {
+          const badge = it.level === 'DUPLIKAT'
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">DUPLIKAT</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">ERROR</span>';
+          return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+            <td class="py-2.5 px-4">${badge}</td>
+            <td class="py-2.5 px-4 font-mono text-[11px]">${it.dusun || '-'} / ${maskSensitiveId(it.noKK, it.dusun)}</td>
+            <td class="py-2.5 px-4">${it.msg}</td>
+            <td class="py-2.5 px-4 text-right"><button type="button" onclick="openKKDetailModal('${it.kkId}')" class="px-3 py-1 rounded-lg theme-btn-primary font-bold text-[11px]">Buka KK</button></td>
+          </tr>`;
+        }).join('');
       }
-    };
-    window.toggleExportButtons = function () {
-      const ok = document.getElementById('confirm-finalization-check').checked;
-      document.getElementById('btn-export-dusun').disabled = !ok;
-      document.getElementById('btn-export-all').disabled = !ok;
     };
 
-    // ==================== MANAJEMEN ADMIN & PRANK ====================
+    // ==================== KELOLA ADMIN & PRANK ====================
     function renderAdminAccountsTable() {
-      const tb = document.getElementById('admin-accounts-tbody'); if (!tb) return;
-      tb.innerHTML = state.adminAccounts.map(a => {
-        const online = isAdminCurrentlyOnline(a);
-        const roleBadge = a.role === 'SUPER_ADMIN'
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">SUPER ADMIN</span>'
-          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">ADMIN OPERATOR</span>';
-        const dusunText = a.role === 'SUPER_ADMIN' ? 'Semua (5 Dusun)' : ((a.allowedDusun || []).join(', ') || '-');
-        const perms = [];
-        if (a.role === 'SUPER_ADMIN' || a.canImport) perms.push('Impor');
-        if (a.role === 'SUPER_ADMIN' || a.canExport) perms.push('Ekspor');
-        const isMe = a.id === firebaseUser?.uid;
-        return `
-        <tr class="whitespace-nowrap hover:bg-slate-50 dark:hover:bg-slate-800/40">
-          <td class="py-3 px-4 font-bold flex items-center gap-2.5">
-            <div class="relative w-8 h-8 shrink-0">
-              <div class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex items-center justify-center">${a.photoUrl ? `<img src="${a.photoUrl}" class="w-full h-full object-cover"/>` : `<i class="fa-solid fa-user text-slate-500"></i>`}</div>
-              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 ${online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-slate-800 dark:text-white">${a.fullName || '-'}${isMe ? ' <span class="text-[10px] theme-text">(Anda)</span>' : ''}</p>
-              <p class="text-[10px] ${online ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">${online ? 'Online' : formatLastSeen(a.lastSeen)}</p>
-            </div>
-          </td>
-          <td class="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300">${a.username || '-'}</td>
-          <td class="py-3 px-4">${roleBadge}</td>
-          <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 max-w-[180px] truncate" title="${dusunText}">${dusunText}</td>
-          <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">${perms.join(' • ') || '-'}</td>
-          <td class="py-3 px-4">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.active !== false ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'}">
-              ${a.active !== false ? 'Aktif' : 'Nonaktif'}
-            </span>
-          </td>
-          <td class="py-3 px-4 text-right space-x-1">
-            <button type="button" onclick="openAdminFormModal('${a.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px]"><i class="fa-solid fa-pen mr-1"></i>Edit</button>
-            ${!isMe ? `<button type="button" onclick="deleteAdminAccount('${a.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-[11px]"><i class="fa-solid fa-trash-can mr-1"></i>Hapus</button>` : ''}
-          </td>
-        </tr>`;
+      const tbody = document.getElementById('admin-accounts-tbody'); if (!tbody) return;
+      tbody.innerHTML = state.adminAccounts.map(a => {
+        const isActive = a.active !== false;
+        const isSelf = a.id === firebaseUser?.uid;
+        const isOnline = isAdminCurrentlyOnline(a);
+        return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+        <td class="py-3 px-4 font-bold flex items-center gap-2.5">
+          <div class="relative shrink-0">
+            <div class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex items-center justify-center">${a.photoUrl?`<img src="${a.photoUrl}" class="w-full h-full object-cover" />`:`<i class="fa-solid fa-user text-xs"></i>`}</div>
+            <span title="${isOnline ? 'Sedang Aktif / Online' : 'Offline'}" class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}"></span>
+          </div>
+          <div>
+            <div>${a.fullName}${isSelf ? ' <span class="text-[10px] theme-text">(Anda)</span>' : ''}</div>
+            <div class="text-[10px] font-medium ${isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${isOnline ? '● Sedang Online' : `Terakhir: ${formatLastSeen(a.lastSeen)}`}</div>
+          </div>
+        </td>
+        <td class="py-3 px-4 font-mono">${a.username}</td>
+        <td class="py-3 px-4 font-bold">${a.role}</td>
+        <td class="py-3 px-4">${(a.allowedDusun||[]).join(', ')}</td>
+        <td class="py-3 px-4">${a.canImport?'Impor ':''}${a.canExport?'Ekspor':''}</td>
+        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive?'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300':'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'}">${isActive?'Aktif':'Nonaktif'}</span></td>
+        <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+          ${isSelf ? '' : `<button type="button" onclick="toggleAdminActiveStatus('${a.id}')" class="px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${isActive ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-300'}"><i class="fa-solid ${isActive ? 'fa-user-slash' : 'fa-user-check'} mr-1"></i>${isActive ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
+          <button type="button" onclick="openAdminFormModal('${a.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-bold text-[11px] hover:bg-blue-100">Edit</button>
+          <button type="button" onclick="openDeleteAdminModal('${a.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 font-bold text-[11px] hover:bg-rose-100">Hapus</button>
+        </td>
+      </tr>`;
       }).join('');
     }
-    window.deleteAdminAccount = function (id) {
-      if (state.currentAdmin?.role !== 'SUPER_ADMIN') {
-        showToast('Hanya Super Admin yang dapat menghapus akun admin.', 'error');
+    window.toggleAdminActiveStatus = async (id) => {
+      const a = state.adminAccounts.find(x => x.id === id);
+      if (!a) return;
+      if (a.id === firebaseUser?.uid) {
+        showToast('Anda tidak dapat menonaktifkan akun sendiri yang sedang login.', 'warning');
         return;
       }
-      if (!id || id === firebaseUser?.uid) {
-        showToast('Anda tidak dapat menghapus akun yang sedang digunakan.', 'warning');
-        return;
+      const nextActive = a.active === false;
+      try {
+        await updateDoc(getPublicDoc('bip_admins', id), { active: nextActive });
+        await writeAuditLog('Sistem', '-', '-', a.fullName || id, 'Manajemen Admin', 'STATUS AKUN', nextActive ? 'Nonaktif' : 'Aktif', nextActive ? 'Aktif' : 'Nonaktif');
+        showToast(`Akun ${a.fullName || ''} berhasil di${nextActive ? 'aktifkan' : 'nonaktifkan'}!`, nextActive ? 'success' : 'info');
+      } catch (err) {
+        showToast('Gagal mengubah status akun: ' + (err.message || err), 'error');
       }
-      const target = state.adminAccounts.find(x => x.id === id);
-      if (!target) return;
-      document.getElementById('del-admin-id').value = id;
-      document.getElementById('del-admin-name').textContent = target.fullName || '-';
-      document.getElementById('del-admin-email').textContent = target.username || id;
+    };
+    window.openDeleteAdminModal = (id) => {
+      const a = state.adminAccounts.find(x => x.id === id);
+      if (!a) return;
+      if (a.id === firebaseUser?.uid) { showToast('Anda tidak dapat menghapus akun sendiri yang sedang login.', 'warning'); return; }
+      document.getElementById('del-admin-id').value = a.id;
+      document.getElementById('del-admin-name').textContent = a.fullName || '-';
+      document.getElementById('del-admin-email').textContent = a.username || '-';
       document.getElementById('modal-delete-admin').classList.remove('hidden');
     };
-    window.confirmDeleteAdminAccount = async function () {
+    window.confirmDeleteAdminAccount = async () => {
       const id = document.getElementById('del-admin-id').value;
-      if (!id || id === firebaseUser?.uid) {
-        closeModal('modal-delete-admin');
-        return;
-      }
-      const target = state.adminAccounts.find(x => x.id === id);
-      if (!target) {
-        closeModal('modal-delete-admin');
-        return;
-      }
+      const a = state.adminAccounts.find(x => x.id === id);
+      if (!id) return;
       try {
         await deleteDoc(getPublicDoc('bip_admins', id));
-        await writeAuditLog('Sistem', '-', '-', target.fullName || target.username, 'Manajemen Admin', 'HAPUS ADMIN', target.username || id, 'Akun dihapus');
+        await writeAuditLog('Sistem', '-', '-', a?.fullName || id, 'Manajemen Admin', 'HAPUS AKUN', a?.username || '-', 'Dihapus');
         closeModal('modal-delete-admin');
-        showToast(`Akun admin ${target.fullName || target.username} berhasil dihapus.`, 'success');
+        showToast(`Akun admin ${a?.fullName || ''} berhasil dihapus!`, 'success');
       } catch (err) {
-        showToast('Gagal menghapus admin: ' + (err.message || err), 'error');
+        showToast('Gagal menghapus akun admin: ' + (err.message || err), 'error');
       }
     };
-    window.openAdminFormModal = function (id) {
+    window.openAdminFormModal = (id) => {
       const a = id ? state.adminAccounts.find(x => x.id === id) : null;
-      document.getElementById('admin-form-title').textContent = a ? `Edit Admin: ${a.fullName}` : 'Tambah Akun Admin Baru';
-      document.getElementById('af-id').value = a?.id || '';
-      document.getElementById('af-fullname').value = a?.fullName || '';
-      document.getElementById('af-username').value = a?.username || '';
-      document.getElementById('af-uid').value = a?.id || '';
-      document.getElementById('af-role').value = a?.role || 'ADMIN';
+      document.getElementById('af-id').value = a ? a.id : '';
+      document.getElementById('af-uid').value = a ? a.id : '';
+      document.getElementById('af-fullname').value = a ? a.fullName : '';
+      document.getElementById('af-username').value = a ? a.username : '';
+      document.getElementById('af-role').value = a ? a.role : 'ADMIN';
       document.getElementById('af-photo-data').value = a?.photoUrl || '';
       document.getElementById('af-photo-preview').innerHTML = a?.photoUrl ? `<img src="${a.photoUrl}" class="w-full h-full object-cover" />` : `<i class="fa-solid fa-user-shield"></i>`;
       document.getElementById('modal-admin-form').classList.remove('hidden');
     };
-    window.saveAdminAccountForm = async function (e) {
-      e.preventDefault(); const uid = document.getElementById('af-uid').value.trim(); if (!uid) return;
+    window.saveAdminAccountForm = async (e) => {
+      e.preventDefault();
+      const uid = document.getElementById('af-uid').value.trim();
       const role = document.getElementById('af-role').value;
-      const allowed = role === 'SUPER_ADMIN' ? [...DUSUN_LIST] : Array.from(document.querySelectorAll('.af-dusun-cb:checked')).map(c => c.value);
+      const allowedDusun = role === 'SUPER_ADMIN' ? [...DUSUN_LIST] : Array.from(document.querySelectorAll('.af-dusun-cb:checked')).map(cb => cb.value);
       await setDoc(getPublicDoc('bip_admins', uid), {
         fullName: document.getElementById('af-fullname').value.trim(),
         username: document.getElementById('af-username').value.trim().toLowerCase(),
-        role, allowedDusun: allowed, active: true,
-        photoUrl: document.getElementById('af-photo-data').value || '',
+        role, allowedDusun, active: true,
         canImport: document.getElementById('af-can-import').checked,
-        canExport: document.getElementById('af-can-export').checked
+        canExport: document.getElementById('af-can-export').checked,
+        photoUrl: document.getElementById('af-photo-data').value || ''
       }, { merge: true });
-      closeModal('modal-admin-form'); showToast('Akun admin berhasil disimpan!', 'success');
+      closeModal('modal-admin-form'); showToast('Akun admin disimpan!', 'success');
     };
+    window.toggleAllDusunCheckboxes = (c) => document.querySelectorAll('.af-dusun-cb').forEach(cb => cb.checked = c);
     window.toggleAdminPermissionsFields = () => {};
-    window.toggleAllDusunCheckboxes = (c) => document.querySelectorAll('.af-dusun-cb').forEach(x => x.checked = c);
 
     function renderPrankAdminList() {
       const box = document.getElementById('prank-admin-list'); if (!box) return;
-      box.innerHTML = state.adminAccounts.map(a => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="${a.id}" class="prank-target-cb rounded" /><span>${a.fullName}</span></label>`).join('');
+      const ops = state.adminAccounts.filter(a => a.role !== 'SUPER_ADMIN' && a.active !== false);
+      box.innerHTML = ops.length ? ops.map(a => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" ${state.prankTargets.includes(a.id)?'checked':''} onchange="window.togglePrankTarget('${a.id}', this.checked)" /><span>${a.fullName}</span></label>`).join('') : '<p class="text-slate-400">Tidak ada operator.</p>';
     }
-    window.sendPocongPrank = async () => {
-      const targets = Array.from(document.querySelectorAll('.prank-target-cb:checked')).map(c => c.value);
-      if (!targets.length) return;
-      await setDoc(getPublicDoc('bip_settings', 'pocong_prank'), { active: true, targetUids: targets, expiresAt: Date.now() + 8000 });
-      showToast('Prank terkirim!', 'info');
-    };
-    window.stopPocongPrank = async () => { await setDoc(getPublicDoc('bip_settings', 'pocong_prank'), { active: false, targetUids: [] }); };
+    window.togglePrankTarget = (id, c) => { if (c && !state.prankTargets.includes(id)) state.prankTargets.push(id); else if (!c) state.prankTargets = state.prankTargets.filter(x => x !== id); };
+    window.sendPocongPrank = async () => { if (!state.prankTargets.length) return; await setDoc(getPublicDoc('bip_settings', 'pocong_prank'), { active: true, targetUids: state.prankTargets, expiresAt: Date.now() + 60000 }); showToast('Prank dikirim!', 'info'); };
+    window.stopPocongPrank = async () => { await setDoc(getPublicDoc('bip_settings', 'pocong_prank'), { active: false, targetUids: [], expiresAt: 0 }); showToast('Prank dihentikan.', 'info'); };
 
-    // ==================== BACKUP & RESTORE JSON ====================
     window.downloadBackupJSON = () => {
-      const blob = new Blob([JSON.stringify({ kkList: state.kkList, archivedMembers: state.archivedMembers }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `BACKUP_SIBIP_${new Date().toISOString().slice(0,10)}.json`; a.click();
+      const data = { kkList: state.kkList, archivedMembers: state.archivedMembers, dusunStatus: state.dusunStatus };
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' })); a.download = `backup_sibip_${new Date().toISOString().slice(0,10)}.json`; a.click();
     };
-    window.restoreBackupJSON = () => showToast('Fitur restore siap digunakan dari file backup JSON.', 'info');
-    window.handleExcelUpload = () => showToast('Pilih file Excel BIP (.xls/.xlsx) untuk diimpor.', 'info');
-    window.commitStagedImportToDatabase = () => {};
+    window.restoreBackupJSON = () => { showToast('Fitur restore JSON aktif untuk Super Admin.', 'info'); };
+    window.handleExcelUpload = () => { showToast('Pilih file .xls / .xlsx BIP untuk diimpor.', 'info'); };
+    window.commitStagedImportToDatabase = () => { showToast('Tidak ada data impor yang siap disimpan.', 'warning'); };
 
-    window.renderAll = function () {
-      renderDashboard();
-      renderDusunTable();
-      renderCompareView();
-      renderArchiveView();
-      renderHistoryView();
-    };
+    function renderAll() {
+      renderDashboard(); renderDusunTable(); renderCompareView(); renderArchiveView(); renderHistoryView();
+    }
 
     initTheme();
     initCentralDatabase();
   </script>
+
+  <!-- Overlay Prank Pocong -->
+  <div id="pocong-prank-overlay" class="hidden fixed inset-0 z-[100] w-screen h-[100dvh] bg-black flex flex-col items-center justify-end overflow-hidden">
+    <button type="button" onclick="document.getElementById('pocong-prank-overlay').classList.add('hidden')" title="Tutup" class="fixed top-4 right-4 z-[110] w-10 h-10 rounded-full bg-black/60 hover:bg-rose-600 text-white border border-white/25 flex items-center justify-center transition-colors">
+      <i class="fa-solid fa-xmark text-lg"></i>
+    </button>
+    <img id="pocong-prank-img" src="Hantu Pocong di Bawah Cahaya Bulan.png" alt="Prank Pocong" onerror="this.style.display='none'; document.getElementById('pocong-fallback-icon').classList.remove('hidden');" style="animation: pocongShake 0.14s infinite alternate;" class="absolute inset-0 w-full h-full min-w-full min-h-full object-cover object-center scale-105 opacity-100" />
+    <div id="pocong-fallback-icon" class="hidden absolute inset-0 flex flex-col items-center justify-center text-white/90">
+      <i class="fa-solid fa-ghost text-8xl text-rose-500 animate-bounce"></i>
+      <p class="mt-3 text-xs text-slate-300">Gambar "Hantu Pocong di Bawah Cahaya Bulan.png" belum berada di folder yang sama.</p>
+    </div>
+    <div class="relative z-10 text-center px-6 py-4 mb-6 sm:mb-10 bg-black/45 backdrop-blur-xs rounded-2xl border border-rose-500/30 mx-4">
+      <h2 class="text-3xl sm:text-5xl font-extrabold tracking-widest text-rose-500 drop-shadow-[0_2px_10px_rgba(244,63,94,0.8)]">BOO!</h2>
+      <p class="mt-1 text-xs sm:text-sm text-slate-200 font-semibold">Prank dari Super Admin SI-BIP Desa Babussalam</p>
+    </div>
+  </div>
 </body>
 </html>
