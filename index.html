@@ -157,6 +157,63 @@
     .login-orb-2 { animation: orbFloat 13s ease-in-out infinite reverse; }
     .login-orb-3 { animation: orbFloat 16s ease-in-out infinite 2s; }
 
+    /* ===== ANIMASI LOADING SELAMAT DATANG SAAT LOGIN ===== */
+    @keyframes welcomeProgress {
+      0% { width: 0%; }
+      60% { width: 78%; }
+      100% { width: 100%; }
+    }
+    .welcome-progress-bar {
+      animation: welcomeProgress 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .orbit-ring {
+      animation: spinSlow 3.5s linear infinite;
+    }
+    .orbit-ring-reverse {
+      animation: spinSlow 5s linear infinite reverse;
+    }
+
+    /* ===== ANIMASI TITIK PASSWORD HANCUR (SHATTER) SAAT SALAH PASSWORD ===== */
+    @keyframes shatterShake {
+      0%, 100% { transform: translateX(0); }
+      15% { transform: translateX(-8px) rotate(-0.8deg); }
+      30% { transform: translateX(8px) rotate(0.8deg); }
+      45% { transform: translateX(-6px); }
+      60% { transform: translateX(6px); }
+      75% { transform: translateX(-3px); }
+      90% { transform: translateX(3px); }
+    }
+    .pw-error-shake {
+      animation: shatterShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.25), 0 0 18px rgba(239, 68, 68, 0.35) !important;
+    }
+    @keyframes dotShatter {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--tx), var(--ty)) scale(var(--sc)) rotate(var(--rot));
+      }
+    }
+    .pw-shatter-particle {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, #fda4af 0%, #ef4444 65%, #991b1b 100%);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+      pointer-events: none;
+      animation: dotShatter 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      z-index: 25;
+    }
+
     :root {
       --accent-color: #2563eb;
       --accent-dark: #1d4ed8;
@@ -310,6 +367,10 @@
           <span><i class="fa-solid fa-shield-halved text-emerald-500 mr-1"></i> Terenkripsi Firebase Auth</span>
           <button type="button" onclick="toggleDarkMode()" class="font-bold text-blue-600 dark:text-blue-400 hover:underline">Ganti Tema</button>
         </div>
+
+        <p class="pt-3 text-center text-[10px] tracking-wide text-slate-400/90 border-t border-slate-200/70 dark:border-slate-800">
+          SI-BIP Desa Babussalam • Dibuat oleh <span class="font-bold text-slate-600 dark:text-slate-300">Imran Hafizurrahman</span>
+        </p>
       </form>
     </div>
   </div>
@@ -448,6 +509,9 @@
               <i class="fa-solid fa-right-from-bracket"></i> Keluar
             </button>
           </div>
+          <p class="text-[9px] text-center text-slate-500 pt-1 tracking-wide">
+            SI-BIP Desa Babussalam • © Imran Hafizurrahman
+          </p>
         </div>
       </div>
     </aside>
@@ -1437,6 +1501,37 @@
     <div class="absolute bottom-5 z-20 text-white text-xs font-bold tracking-[0.3em]">👻 KEJUTAN 👻</div>
   </div>
 
+  <!-- OVERLAY ANIMASI LOAD & SELAMAT DATANG ADMIN -->
+  <div id="login-welcome-overlay" class="hidden fixed inset-0 z-[9000] bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-white transition-opacity duration-500">
+    <div class="relative flex flex-col items-center text-center max-w-md w-full space-y-5 animate-slide-up">
+      <div class="relative w-28 h-28 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full border-2 border-dashed border-blue-400/50 orbit-ring"></div>
+        <div class="absolute inset-2 rounded-full border border-cyan-400/40 orbit-ring-reverse"></div>
+        <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-3xl shadow-2xl shadow-blue-500/40 border border-white/25 animate-pulse">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <p class="text-[11px] font-bold uppercase tracking-[0.25em] text-blue-300">SI-BIP Desa Babussalam v.03</p>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Selamat Datang, <span id="welcome-admin-name" class="text-blue-400">Admin</span>!</h2>
+        <p class="text-xs text-slate-300">Menyiapkan data kependudukan & sinkronisasi real-time...</p>
+      </div>
+      <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/80 shadow-inner">
+        <div id="welcome-progress-bar" class="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-indigo-500 rounded-full shadow-[0_0_12px_rgba(56,189,248,0.6)]"></div>
+      </div>
+      <p class="text-[10px] text-slate-500 tracking-wider pt-2">
+        Created by <span class="text-slate-300 font-semibold">Imran Hafizurrahman</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- WATERMARK HALUS PEMBUAT -->
+  <div class="pointer-events-none fixed bottom-20 md:bottom-3 right-3 z-10 select-none opacity-45">
+    <span class="px-2.5 py-1 rounded-full bg-slate-900/5 dark:bg-white/5 text-[9px] font-semibold tracking-wider text-slate-500 dark:text-slate-400">
+      SI-BIP Desa Babussalam • by Imran Hafizurrahman
+    </span>
+  </div>
+
   <!-- ==================== FIREBASE REALTIME & APPLICATION LOGIC (100% DATABASE SAMA) ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -1756,6 +1851,20 @@
             state.currentAdmin = profile;
             setupRealtimeListeners();
             document.getElementById('login-screen').classList.add('hidden');
+            const welcomeOverlay = document.getElementById('login-welcome-overlay');
+            const welcomeName = document.getElementById('welcome-admin-name');
+            const welcomeBar = document.getElementById('welcome-progress-bar');
+            if (welcomeOverlay && welcomeName && welcomeBar) {
+              welcomeName.textContent = profile.fullName || profile.username || 'Admin';
+              welcomeBar.classList.remove('welcome-progress-bar');
+              void welcomeBar.offsetWidth;
+              welcomeBar.classList.add('welcome-progress-bar');
+              welcomeOverlay.classList.remove('hidden', 'opacity-0');
+              setTimeout(() => {
+                welcomeOverlay.classList.add('opacity-0');
+                setTimeout(() => welcomeOverlay.classList.add('hidden'), 450);
+              }, 2100);
+            }
             document.getElementById('app-shell').classList.remove('hidden');
             applyRolePermissionsUI();
             await writeAuditLog('Sistem', '-', '-', profile.fullName, 'Login', 'SESI ADMIN', '-', `Login sebagai ${profile.role}`);
@@ -1811,42 +1920,80 @@
 
       realtimeUnsubscribers.push(onSnapshot(scopeQuery('bip_kk'), (snap) => {
         state.kkList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (state.selectedKKId && !document.getElementById('modal-kk-detail').classList.contains('hidden')) {
-          if (state.kkList.find(k => k.id === state.selectedKKId)) openKKDetailModal(state.selectedKKId, true);
-        }
         renderAll();
+        if (state.selectedKKId && !document.getElementById('modal-kk-detail')?.classList.contains('hidden')) {
+          openKKDetailModal(state.selectedKKId, true);
+        }
       }));
 
-      realtimeUnsubscribers.push(onSnapshot(scopeQuery('bip_snapshot'), snap => {
+      realtimeUnsubscribers.push(onSnapshot(scopeQuery('bip_snapshot'), (snap) => {
         state.originalSnapshot = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderAll();
       }));
 
-      realtimeUnsubscribers.push(onSnapshot(scopeQuery('bip_archive'), snap => {
+      realtimeUnsubscribers.push(onSnapshot(scopeQuery('bip_archive'), (snap) => {
         state.archivedMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderAll();
       }));
 
-      const logsQuery = state.currentAdmin.role === 'SUPER_ADMIN' ? getPublicCol('bip_audit_logs') : scopeQuery('bip_audit_logs');
-      realtimeUnsubscribers.push(onSnapshot(logsQuery, snap => {
-        const logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        logs.sort((a,b) => (b.timestampMs || 0) - (a.timestampMs || 0));
-        state.historyLogs = logs;
+      realtimeUnsubscribers.push(onSnapshot(getPublicCol('bip_audit_logs'), (snap) => {
+        state.historyLogs = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
         renderHistoryView();
       }));
 
-      realtimeUnsubscribers.push(onSnapshot(getPublicDoc('bip_settings', 'dusun_status'), snap => {
-        if (snap.exists() && snap.data().statuses) { state.dusunStatus = { ...state.dusunStatus, ...snap.data().statuses }; renderDashboard(); }
+      realtimeUnsubscribers.push(onSnapshot(getPublicDoc('bip_settings', 'dusun_status'), (snap) => {
+        if (snap.exists()) {
+          state.dusunStatus = snap.data().statuses || {};
+          renderDashboard();
+        }
       }));
 
-      realtimeUnsubscribers.push(onSnapshot(getPublicDoc('bip_settings', 'pocong_prank'), snap => {
+      realtimeUnsubscribers.push(onSnapshot(getPublicDoc('bip_settings', 'pocong_prank'), (snap) => {
         const overlay = document.getElementById('pocong-prank-overlay');
         if (!overlay) return;
-        const prank = snap.exists() ? snap.data() : null;
-        const isTarget = prank && prank.active === true && Array.isArray(prank.targetUids) && prank.targetUids.includes(firebaseUser?.uid);
-        const notExpired = prank && Number(prank.expiresAt || 0) > Date.now();
-        overlay.classList.toggle('hidden', !(isTarget && notExpired));
+        const data = snap.exists() ? snap.data() : null;
+        const isTargeted = data && data.active && Array.isArray(data.targetUids) && data.targetUids.includes(firebaseUser.uid) && Date.now() < (data.expiresAt || 0);
+        overlay.classList.toggle('hidden', !isTargeted);
       }));
+    }
+
+    function triggerPasswordShatterAnimation() {
+      const pwInput = document.getElementById('login-password');
+      if (!pwInput || !pwInput.parentElement) return;
+      const wrapper = pwInput.parentElement;
+      const dotCount = Math.min(Math.max(pwInput.value.length || 8, 6), 16);
+
+      pwInput.classList.remove('pw-error-shake');
+      void pwInput.offsetWidth;
+      pwInput.classList.add('pw-error-shake');
+
+      // Buat partikel titik password yang pecah berhamburan
+      for (let i = 0; i < dotCount; i++) {
+        const baseX = 40 + (i * 9);
+        for (let p = 0; p < 3; p++) {
+          const particle = document.createElement('span');
+          particle.className = 'pw-shatter-particle';
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 28 + Math.random() * 65;
+          const tx = Math.cos(angle) * dist;
+          const ty = Math.sin(angle) * dist + (Math.random() * 30);
+          const sc = (0.3 + Math.random() * 0.9).toFixed(2);
+          const rot = Math.round(Math.random() * 360);
+          particle.style.left = `${Math.min(baseX, wrapper.offsetWidth - 45)}px`;
+          particle.style.top = '50%';
+          particle.style.setProperty('--tx', `${tx}px`);
+          particle.style.setProperty('--ty', `${ty}px`);
+          particle.style.setProperty('--sc', sc);
+          particle.style.setProperty('--rot', `${rot}deg`);
+          wrapper.appendChild(particle);
+          setTimeout(() => particle.remove(), 800);
+        }
+      }
+
+      pwInput.value = '';
+      setTimeout(() => pwInput.classList.remove('pw-error-shake'), 900);
     }
 
     window.handleAdminLogin = async function (event) {
@@ -1862,7 +2009,8 @@
         await signInWithEmailAndPassword(auth, email, password);
         document.getElementById('login-password').value = '';
       } catch (err) {
-        showToast('Login gagal. Periksa email, password, atau status akun.', 'error');
+        triggerPasswordShatterAnimation();
+        showToast('Password salah! Silakan coba lagi.', 'error');
       } finally {
         button.disabled = false;
         button.innerHTML = originalHtml;
