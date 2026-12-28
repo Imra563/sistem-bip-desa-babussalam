@@ -640,6 +640,33 @@
               </div>
             </div>
           </div>
+
+          <!-- Ringkasan Statistik Data Kependudukan Lengkap (5 Dusun / Per Dusun) -->
+          <div id="dashboard-detailed-stats-section" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-800 dark:text-white flex items-center gap-2">
+                  <i class="fa-solid fa-chart-column theme-text"></i> Statistik Data Kependudukan
+                </h3>
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Pilih kategori di bawah ini untuk melihat rincian lengkap (Laki-laki, Perempuan, dan Total).</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="stats-dusun-filter" class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Tampilkan:</label>
+                <select id="stats-dusun-filter" onchange="renderDetailedDashboardStats(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none">
+                  <option value="ALL">Semua Dusun (5)</option>
+                  <option value="Klui">Dusun Klui</option>
+                  <option value="Lendang Luar">Dusun Lendang Luar</option>
+                  <option value="Setangi">Dusun Setangi</option>
+                  <option value="Malimbu">Dusun Malimbu</option>
+                  <option value="Badung">Dusun Badung</option>
+                </select>
+              </div>
+            </div>
+            <!-- Tombol/Tab Kategori -->
+            <div id="dashboard-stats-tabs" class="flex flex-wrap gap-2"></div>
+            <!-- Tabel Panjang Penuh di Bawah Kategori -->
+            <div id="dashboard-stats-table-container" class="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl"></div>
+          </div>
         </section>
 
         <!-- ==================== VIEW 2: IMPOR DATA BIP ==================== -->
@@ -1016,10 +1043,50 @@
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
                 <h3 class="text-base sm:text-lg font-extrabold text-slate-800 dark:text-white">Validasi Data & Unduh Laporan (Excel / PDF)</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Pemeriksaan 16 digit NIK, No. KK, dan ekspor Kartu Keluarga F4 Landscape.</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Pemeriksaan 16 digit NIK, No. KK, pembersihan typo massal KK, dan ekspor Kartu Keluarga F4 Landscape.</p>
               </div>
-              <button onclick="runValidationChecks()" class="self-start md:self-auto theme-badge-soft border text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2"><i class="fa-solid fa-rotate"></i> Periksa Ulang</button>
+              <div class="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                <button type="button" onclick="scanAndPreviewTypoFixes()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-2 transition-all">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Bersihkan Typo Semua KK
+                </button>
+                <button onclick="runValidationChecks()" class="theme-badge-soft border text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2"><i class="fa-solid fa-rotate"></i> Periksa Ulang</button>
+              </div>
             </div>
+
+            <!-- Panel Pratinjau & Eksekusi Perbaikan Typo Massal Seluruh KK -->
+            <div id="typo-fixer-panel" class="hidden rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-amber-200 dark:border-amber-800/70 pb-3">
+                <div>
+                  <h4 class="text-sm font-extrabold text-amber-950 dark:text-amber-100 flex items-center gap-2">
+                    <i class="fa-solid fa-broom text-amber-600"></i> Pratinjau Pembersihan Typo & Ejaan Seluruh KK
+                  </h4>
+                  <p id="typo-fixer-summary" class="text-xs text-amber-800 dark:text-amber-300 mt-0.5">Memindai data...</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="btn-apply-typo-fixes" onclick="applyBulkTypoFixesToKKs()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-2">
+                    <i class="fa-solid fa-check-double"></i> Terapkan & Simpan ke Semua KK
+                  </button>
+                  <button type="button" onclick="document.getElementById('typo-fixer-panel').classList.add('hidden')" class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Tutup
+                  </button>
+                </div>
+              </div>
+              <div class="overflow-x-auto border border-amber-200 dark:border-amber-800/80 rounded-xl max-h-80 bg-white dark:bg-slate-900">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead class="bg-amber-100/80 dark:bg-slate-800 text-amber-950 dark:text-amber-200 border-b border-amber-200 dark:border-slate-700 sticky top-0">
+                    <tr>
+                      <th class="py-2.5 px-3 font-bold">Dusun & No. KK</th>
+                      <th class="py-2.5 px-3 font-bold">Nama & NIK</th>
+                      <th class="py-2.5 px-3 font-bold">Kolom</th>
+                      <th class="py-2.5 px-3 font-bold">Lama (Typo/Variasi)</th>
+                      <th class="py-2.5 px-3 font-bold">Hasil Rapih</th>
+                    </tr>
+                  </thead>
+                  <tbody id="typo-fixer-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+              </div>
+            </div>
+
             <div id="validation-summary-box" class="p-4 rounded-xl border"></div>
             <div id="validation-issues-container" class="hidden space-y-2">
               <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">Daftar Temuan yang Perlu Diperbaiki:</h4>
@@ -1592,6 +1659,7 @@
       originalSnapshot: [],
       archivedMembers: [],
       historyLogs: [],
+      statsKKList: [],
       stagedImportKKs: [],
       dbReady: false,
       prankTargets: [],
@@ -2062,6 +2130,14 @@
         }
         renderAll();
       }));
+      // Listener seluruh 5 dusun khusus untuk tampilan Statistik Data Kependudukan di Dashboard (semua admin dapat melihat)
+      realtimeUnsubscribers.push(onSnapshot(getPublicCol('bip_kk'), snap => {
+        state.statsKKList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderDetailedDashboardStats(document.getElementById('stats-dusun-filter')?.value || state.activeDusun || 'ALL');
+      }, (err) => {
+        console.warn('Akses statistik global dibatasi Firestore Rules, fallback ke kkList:', err);
+        state.statsKKList = [];
+      }));
       realtimeUnsubscribers.push(onSnapshot(scopeQuery('bip_snapshot'), snap => {
         state.originalSnapshot = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderAll();
       }));
@@ -2263,7 +2339,450 @@
         </tr>`;
       }).join('');
       renderDashboardCharts(totalL, totalP);
+      const statsSel = document.getElementById('stats-dusun-filter');
+      if (statsSel) statsSel.value = state.activeDusun || 'ALL';
+      renderDetailedDashboardStats(state.activeDusun || 'ALL');
     }
+
+    // ==================== STATISTIK DATA KEPENDUDUKAN LENGKAP (10 KATEGORI) ====================
+    state.activeStatsCategory = state.activeStatsCategory || 'agama';
+
+    const levenshtein = (a, b) => {
+      const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+      for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+      for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[a.length][b.length];
+    };
+
+    const isTypoMatch = (a, b) => {
+      const minLen = Math.min(a.length, b.length);
+      const maxLen = Math.max(a.length, b.length);
+      if (minLen < 5 || Math.abs(a.length - b.length) > 3) return false;
+      if ((a.includes('SLTP') && b.includes('SLTA')) || (a.includes('SLTA') && b.includes('SLTP'))) return false;
+      const dist = levenshtein(a, b);
+      const similarity = 1 - dist / maxLen;
+      return similarity >= 0.86;
+    };
+
+    const normalizeStatLabel = (raw) => {
+      let s = String(raw || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[.,]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s*\/\s*/g, '/');
+      if (!s || s === '-' || s === 'NULL' || s === 'UNDEFINED') return 'TIDAK DIISI';
+
+      const aliasMap = {
+        // Pekerjaan
+        'PENGURUS RUMAH TANGGA': 'MENGURUS RUMAH TANGGA',
+        'MENGURUS RUNAH TANGGA': 'MENGURUS RUMAH TANGGA',
+        'MENGURUS RUMAH TANGA': 'MENGURUS RUMAH TANGGA',
+        'MENGURUS RMH TANGGA': 'MENGURUS RUMAH TANGGA',
+        'IRT': 'MENGURUS RUMAH TANGGA',
+        'TIDAK/BELUM BEKERJA': 'BELUM/TIDAK BEKERJA',
+        'BELUM/TIDAK BEKERA': 'BELUM/TIDAK BEKERJA',
+        'BELUM BEKERJA': 'BELUM/TIDAK BEKERJA',
+        'TIDAK BEKERJA': 'BELUM/TIDAK BEKERJA',
+        'BLM/TDK BEKERJA': 'BELUM/TIDAK BEKERJA',
+        'PETANI/PERKEBUNAN': 'PETANI/PEKEBUN',
+        'PETANI/PEKEBUNAN': 'PETANI/PEKEBUN',
+        'PETANI / PERKEBUNAN': 'PETANI/PEKEBUN',
+        'PETANI': 'PETANI/PEKEBUN',
+        'PELAJAR / MAHASISWA': 'PELAJAR/MAHASISWA',
+        'PELAJAR': 'PELAJAR/MAHASISWA',
+        'MAHASISWA': 'PELAJAR/MAHASISWA',
+        'PNS': 'PEGAWAI NEGERI SIPIL (PNS)',
+        'PEGAWAI NEGERI SIPIL': 'PEGAWAI NEGERI SIPIL (PNS)',
+        'KARYAWAN HONORE': 'KARYAWAN HONORER',
+        'BURUH HARIAN': 'BURUH HARIAN LEPAS',
+        'BHL': 'BURUH HARIAN LEPAS',
+        'NELAYAN': 'NELAYAN/PERIKANAN',
+        'WIRASWATA': 'WIRASWASTA',
+        'PERDAGANGAN': 'PEDAGANG',
+        'PERDAGNGAN': 'PEDAGANG',
+        // Pendidikan
+        'TIDAK/BELUM TAMAT SEKOLAH': 'TIDAK/BELUM SEKOLAH',
+        'BELUM/TIDAK SEKOLAH': 'TIDAK/BELUM SEKOLAH',
+        'TDK/BLM SEKOLAH': 'TIDAK/BELUM SEKOLAH',
+        'BLM TAMAT SD/SEDERAJAT': 'BELUM TAMAT SD/SEDERAJAT',
+        'SD/SEDERAJAT': 'TAMAT SD/SEDERAJAT',
+        'SD': 'TAMAT SD/SEDERAJAT',
+        'TAMAT SD': 'TAMAT SD/SEDERAJAT',
+        'SLTP': 'SLTP/SEDERAJAT',
+        'SMP/SEDERAJAT': 'SLTP/SEDERAJAT',
+        'SLTA': 'SLTA/SEDERAJAT',
+        'SMA/SEDERAJAT': 'SLTA/SEDERAJAT',
+        'DIPLOMA IV/STRATA I': 'DIPLOMA IV/STRATA I',
+        'STRATA 1': 'DIPLOMA IV/STRATA I',
+        'S1': 'DIPLOMA IV/STRATA I',
+        'S2': 'STRATA II',
+        'STRATA 2': 'STRATA II',
+        // Golongan Darah & Umum
+        'TDK TH': 'TIDAK TAHU',
+        'TDK. TH': 'TIDAK TAHU',
+        'TIDAK TAU': 'TIDAK TAHU',
+        'TDK TAHU': 'TIDAK TAHU',
+        // Agama
+        'KATOLIK': 'KATHOLIK',
+        'BUDHA': 'BUDDHA',
+        'KONG HU CU': 'KONGHUCU',
+        'KHONGHUCU': 'KONGHUCU',
+        // Perkawinan
+        'BELUM KAWIN': 'BELUM KAWIN',
+        'BLM KAWIN': 'BELUM KAWIN',
+        'MENIKAH': 'KAWIN',
+        'KAWIN TERCATAT': 'KAWIN',
+        'CERAI HIDUP TERCATAT': 'CERAI HIDUP',
+        'CERAI MATI TERCATAT': 'CERAI MATI',
+        // Warga Negara
+        'INDONESIA': 'WNI',
+        'WARGA NEGARA INDONESIA': 'WNI'
+      };
+      if (aliasMap[s]) return aliasMap[s];
+      return s;
+    };
+
+    // ==================== PEMBERSIHAN TYPO MASSAL SELURUH KK ====================
+    let pendingTypoUpdates = [];
+
+    function buildCanonicalFieldMaps(kkSource) {
+      const fields = ['pekerjaan', 'pendidikan', 'agama', 'status', 'gDrh', 'kewarganegaraan'];
+      const canonicalByField = {};
+
+      fields.forEach(f => {
+        const freq = new Map();
+        (kkSource || []).forEach(kk => {
+          (kk.members || []).forEach(m => {
+            const raw = m?.[f];
+            if (!raw || !String(raw).trim()) return;
+            const norm = normalizeStatLabel(raw);
+            if (!norm || norm === 'TIDAK DIISI') return;
+            freq.set(norm, (freq.get(norm) || 0) + 1);
+          });
+        });
+
+        // Urutkan berdasarkan frekuensi terbanyak agar nilai mayoritas jadi acuan utama
+        const sortedCanonical = [...freq.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .map(([label]) => label);
+
+        const resolveMap = new Map();
+        (kkSource || []).forEach(kk => {
+          (kk.members || []).forEach(m => {
+            const raw = m?.[f];
+            if (!raw || !String(raw).trim()) return;
+            const orig = String(raw).trim();
+            if (resolveMap.has(orig)) return;
+            const norm = normalizeStatLabel(orig);
+            if (!norm || norm === 'TIDAK DIISI') return;
+
+            let target = norm;
+            const fuzzy = sortedCanonical.find(c => c !== norm && isTypoMatch(norm, c));
+            if (fuzzy) target = fuzzy;
+
+            if (orig.toUpperCase() !== target) {
+              resolveMap.set(orig, target);
+            }
+          });
+        });
+
+        canonicalByField[f] = resolveMap;
+      });
+
+      return canonicalByField;
+    }
+
+    window.scanAndPreviewTypoFixes = function () {
+      const panel = document.getElementById('typo-fixer-panel');
+      const summary = document.getElementById('typo-fixer-summary');
+      const tbody = document.getElementById('typo-fixer-tbody');
+      const btnApply = document.getElementById('btn-apply-typo-fixes');
+      if (!panel || !summary || !tbody || !btnApply) return;
+
+      const sourceKKs = (Array.isArray(state.statsKKList) && state.statsKKList.length && state.currentAdmin?.role === 'SUPER_ADMIN')
+        ? state.statsKKList
+        : state.kkList;
+      const accessibleKKs = sourceKKs.filter(kk => kk.members?.length && canAccessDusun(kk.dusun));
+      const maps = buildCanonicalFieldMaps(accessibleKKs);
+      const fieldLabels = {
+        pekerjaan: 'Pekerjaan',
+        pendidikan: 'Pendidikan',
+        agama: 'Agama',
+        status: 'Status Kawin',
+        gDrh: 'Gol. Darah',
+        kewarganegaraan: 'Warga Negara'
+      };
+
+      pendingTypoUpdates = [];
+      const previewRows = [];
+
+      accessibleKKs.forEach(kk => {
+        let kkChanged = false;
+        const nextMembers = (kk.members || []).map(m => {
+          const updatedMember = { ...m };
+          let memberChanged = false;
+
+          Object.keys(maps).forEach(f => {
+            const curVal = m?.[f];
+            if (!curVal) return;
+            const mapped = maps[f].get(String(curVal).trim());
+            if (mapped && String(curVal).trim() !== mapped) {
+              updatedMember[f] = mapped;
+              memberChanged = true;
+              kkChanged = true;
+              if (previewRows.length < 300) {
+                previewRows.push({
+                  dusun: kk.dusun,
+                  noKK: kk.noKK,
+                  nama: m.nama || '-',
+                  nik: m.nik || '-',
+                  kolom: fieldLabels[f] || f,
+                  oldVal: String(curVal).trim(),
+                  newVal: mapped
+                });
+              }
+            }
+          });
+
+          if (memberChanged) {
+            const prevChanged = Array.isArray(updatedMember.changedFields) ? updatedMember.changedFields : [];
+            updatedMember.changedFields = [...new Set([...prevChanged, ...Object.keys(maps)])];
+          }
+          return updatedMember;
+        });
+
+        if (kkChanged) {
+          pendingTypoUpdates.push({
+            kkId: kk.id,
+            dusun: kk.dusun,
+            noKK: kk.noKK,
+            kepalaKeluarga: kk.kepalaKeluarga,
+            nextMembers,
+            nextVersion: (kk.version || 1) + 1
+          });
+        }
+      });
+
+      panel.classList.remove('hidden');
+      const totalChangesCount = previewRows.length;
+
+      if (!pendingTypoUpdates.length) {
+        summary.textContent = `Sudah bersih! Tidak ditemukan typo atau variasi penulisan yang perlu dirapikan pada ${accessibleKKs.length} KK.`;
+        btnApply.classList.add('hidden');
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-emerald-700 dark:text-emerald-400 font-semibold">Seluruh data KK sudah konsisten dan rapih.</td></tr>`;
+        return;
+      }
+
+      summary.innerHTML = `Ditemukan <strong>${pendingTypoUpdates.length} KK</strong> dengan selisih typo/ejaan yang dapat dirapikan otomatis ke format standar.`;
+      btnApply.classList.remove('hidden');
+      btnApply.innerHTML = `<i class="fa-solid fa-check-double"></i> Terapkan & Simpan (${pendingTypoUpdates.length} KK)`;
+
+      tbody.innerHTML = previewRows.map(r => `
+        <tr class="hover:bg-amber-50/50 dark:hover:bg-slate-800/50">
+          <td class="py-2 px-3 font-mono text-[11px] whitespace-nowrap"><strong>${r.dusun}</strong><br/><span class="text-slate-500">${maskSensitiveId(r.noKK, r.dusun)}</span></td>
+          <td class="py-2 px-3"><strong>${r.nama}</strong><br/><span class="font-mono text-[10px] text-slate-400">${maskSensitiveId(r.nik, r.dusun)}</span></td>
+          <td class="py-2 px-3 font-bold text-slate-700 dark:text-slate-300">${r.kolom}</td>
+          <td class="py-2 px-3 text-rose-600 dark:text-rose-400 line-through">${r.oldVal}</td>
+          <td class="py-2 px-3 text-emerald-700 dark:text-emerald-400 font-bold">${r.newVal}</td>
+        </tr>`).join('') + (totalChangesCount >= 300 ? `<tr><td colspan="5" class="py-2.5 px-3 text-center text-[11px] text-amber-800 dark:text-amber-300 font-semibold">Menampilkan 300 baris pertama pratinjau — seluruh ${pendingTypoUpdates.length} KK akan diproses saat diklik Terapkan.</td></tr>` : '');
+    };
+
+    window.applyBulkTypoFixesToKKs = async function () {
+      if (!pendingTypoUpdates.length) {
+        showToast('Tidak ada perubahan typo untuk disimpan.', 'info');
+        return;
+      }
+      if (!db || !firebaseUser) {
+        showToast('Koneksi database belum siap.', 'error');
+        return;
+      }
+
+      const btnApply = document.getElementById('btn-apply-typo-fixes');
+      const oldHtml = btnApply ? btnApply.innerHTML : '';
+      if (btnApply) {
+        btnApply.disabled = true;
+        btnApply.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Menyimpan...';
+      }
+
+      try {
+        const nowStr = new Date().toLocaleString('id-ID');
+        const actor = state.currentAdmin?.fullName || 'Super Admin';
+        const chunkSize = 400;
+        let updatedCount = 0;
+
+        for (let i = 0; i < pendingTypoUpdates.length; i += chunkSize) {
+          const chunk = pendingTypoUpdates.slice(i, i + chunkSize);
+          const batch = writeBatch(db);
+          chunk.forEach(item => {
+            batch.set(getPublicDoc('bip_kk', item.kkId), {
+              members: item.nextMembers,
+              version: item.nextVersion,
+              isModified: true,
+              updatedBy: actor,
+              updatedAt: nowStr
+            }, { merge: true });
+            updatedCount += 1;
+          });
+          await batch.commit();
+        }
+
+        // Perbarui state lokal agar langsung terlihat tanpa menunggu delay snapshot
+        const updateMap = new Map(pendingTypoUpdates.map(x => [x.kkId, x]));
+        state.kkList = state.kkList.map(kk => {
+          const hit = updateMap.get(kk.id);
+          return hit ? { ...kk, members: hit.nextMembers, version: hit.nextVersion, isModified: true, updatedBy: actor, updatedAt: nowStr } : kk;
+        });
+        if (Array.isArray(state.statsKKList) && state.statsKKList.length) {
+          state.statsKKList = state.statsKKList.map(kk => {
+            const hit = updateMap.get(kk.id);
+            return hit ? { ...kk, members: hit.nextMembers, version: hit.nextVersion, isModified: true, updatedBy: actor, updatedAt: nowStr } : kk;
+          });
+        }
+
+        await writeAuditLog(
+          state.activeDusun === 'ALL' ? 'Semua Dusun' : state.activeDusun,
+          '-', '-', `${updatedCount} KK`,
+          'Ubah Data KK', 'NORMALISASI TYPO MASSAL',
+          'Typo/Variasi', 'Standar Rapih'
+        );
+
+        pendingTypoUpdates = [];
+        document.getElementById('typo-fixer-panel')?.classList.add('hidden');
+        renderAll();
+        showToast(`Berhasil merapikan typo & ejaan pada ${updatedCount} KK!`, 'success');
+      } catch (err) {
+        console.error('Gagal menerapkan perbaikan typo massal:', err);
+        showToast('Gagal menyimpan perbaikan typo massal: ' + (err.message || err), 'error');
+      } finally {
+        if (btnApply) {
+          btnApply.disabled = false;
+          btnApply.innerHTML = oldHtml;
+        }
+      }
+    };
+
+    window.renderDetailedDashboardStats = function (dusunFilter) {
+      const tabsEl = document.getElementById('dashboard-stats-tabs');
+      const tableBox = document.getElementById('dashboard-stats-table-container');
+      if (!tabsEl || !tableBox) return;
+
+      const targetDusun = dusunFilter || document.getElementById('stats-dusun-filter')?.value || state.activeDusun || 'ALL';
+      const sourceKKList = (Array.isArray(state.statsKKList) && state.statsKKList.length) ? state.statsKKList : state.kkList;
+
+      const members = [];
+      sourceKKList.forEach(kk => {
+        if (!kk.members?.length) return;
+        if (targetDusun !== 'ALL' && kk.dusun !== targetDusun) return;
+        kk.members.forEach(m => members.push(m));
+      });
+
+      const countBy = (fn) => {
+        const map = {};
+        const keys = [];
+        members.forEach(m => {
+          const raw = fn(m);
+          let key = normalizeStatLabel(raw);
+
+          // Penggabungan otomatis untuk teks yang sangat mirip / salah ketik (typo)
+          if (key !== 'TIDAK DIISI' && !map[key]) {
+            const matched = keys.find(existing => existing !== 'TIDAK DIISI' && isTypoMatch(key, existing));
+            if (matched) key = matched;
+            else keys.push(key);
+          } else if (!map[key]) {
+            keys.push(key);
+          }
+
+          if (!map[key]) map[key] = { total: 0, l: 0, p: 0 };
+          map[key].total += 1;
+          if (m.jk === 'L') map[key].l += 1;
+          else if (m.jk === 'P') map[key].p += 1;
+        });
+        return Object.entries(map).sort((a, b) => b[1].total - a[1].total);
+      };
+
+      const ageCategory = (tgl) => {
+        const age = calculateAge(tgl);
+        if (age === null) return 'Tidak Diketahui';
+        if (age <= 5) return 'Balita (0–5 thn)';
+        if (age <= 11) return 'Anak (6–11 thn)';
+        if (age <= 17) return 'Remaja (12–17 thn)';
+        if (age <= 59) return 'Produktif (18–59 thn)';
+        return 'Lansia (60+ thn)';
+      };
+
+      const categories = [
+        { key: 'agama', title: 'Data Agama', icon: 'fa-solid fa-mosque', color: 'text-emerald-600 dark:text-emerald-400', data: countBy(m => m.agama) },
+        { key: 'cacat', title: 'Riwayat Cacat', icon: 'fa-solid fa-wheelchair', color: 'text-sky-600 dark:text-sky-400', data: countBy(m => m.cacat || m.riwayatCacat || 'Tidak Ada Data') },
+        { key: 'penyakit', title: 'Riwayat Penyakit', icon: 'fa-solid fa-heart-pulse', color: 'text-rose-600 dark:text-rose-400', data: countBy(m => m.penyakit || m.riwayatPenyakit || 'Tidak Ada Data') },
+        { key: 'perkawinan', title: 'Perkawinan', icon: 'fa-solid fa-ring', color: 'text-pink-600 dark:text-pink-400', data: countBy(m => m.status) },
+        { key: 'goldarah', title: 'Golongan Darah', icon: 'fa-solid fa-droplet', color: 'text-red-600 dark:text-red-400', data: countBy(m => m.gDrh || 'Tdk Th') },
+        { key: 'pekerjaan', title: 'Pekerjaan', icon: 'fa-solid fa-briefcase', color: 'text-amber-600 dark:text-amber-400', data: countBy(m => m.pekerjaan) },
+        { key: 'pendkk', title: 'Pendidikan dalam KK', icon: 'fa-solid fa-graduation-cap', color: 'text-indigo-600 dark:text-indigo-400', data: countBy(m => m.pendidikan) },
+        { key: 'pendditempuh', title: 'Pendidikan Ditempuh', icon: 'fa-solid fa-book-open-reader', color: 'text-violet-600 dark:text-violet-400', data: countBy(m => m.pendidikanDitempuh || m.pendidikanSedang || m.pendidikan) },
+        { key: 'umur', title: 'Kategori Umur', icon: 'fa-solid fa-cake-candles', color: 'text-teal-600 dark:text-teal-400', data: countBy(m => ageCategory(m.tglLhr)) },
+        { key: 'warganegara', title: 'Warga Negara', icon: 'fa-solid fa-flag', color: 'text-blue-600 dark:text-blue-400', data: countBy(m => m.kewarganegaraan || m.wargaNegara || 'WNI') }
+      ];
+
+      if (!categories.some(c => c.key === state.activeStatsCategory)) {
+        state.activeStatsCategory = categories[0].key;
+      }
+
+      tabsEl.innerHTML = categories.map(cat => {
+        const active = cat.key === state.activeStatsCategory;
+        return `
+          <button type="button" onclick="selectStatsCategory('${cat.key}')"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-2 ${active ? 'theme-nav-active border-transparent shadow-sm' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}">
+            <i class="${cat.icon} ${active ? 'text-white' : cat.color}"></i>
+            <span>${cat.title}</span>
+          </button>`;
+      }).join('');
+
+      const activeCat = categories.find(c => c.key === state.activeStatsCategory) || categories[0];
+      const totalL = activeCat.data.reduce((s, [, v]) => s + v.l, 0);
+      const totalP = activeCat.data.reduce((s, [, v]) => s + v.p, 0);
+      const totalAll = activeCat.data.reduce((s, [, v]) => s + v.total, 0);
+
+      tableBox.innerHTML = `
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 uppercase text-[11px]">
+            <tr>
+              <th class="py-3 px-4 font-bold w-12 text-center">No</th>
+              <th class="py-3 px-4 font-bold"><i class="${activeCat.icon} ${activeCat.color} mr-1.5"></i>${activeCat.title}</th>
+              <th class="py-3 px-4 font-bold text-center text-sky-700 dark:text-sky-400">Laki-laki (L)</th>
+              <th class="py-3 px-4 font-bold text-center text-pink-700 dark:text-pink-400">Perempuan (P)</th>
+              <th class="py-3 px-4 font-bold text-center">Jumlah Total</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            ${activeCat.data.length
+              ? activeCat.data.map(([label, stat], idx) => `
+                  <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <td class="py-2.5 px-4 text-center text-slate-500 font-medium">${idx + 1}</td>
+                    <td class="py-2.5 px-4 font-semibold text-slate-800 dark:text-white whitespace-normal break-words">${label}</td>
+                    <td class="py-2.5 px-4 text-center font-mono font-bold text-sky-700 dark:text-sky-400">${stat.l}</td>
+                    <td class="py-2.5 px-4 text-center font-mono font-bold text-pink-700 dark:text-pink-400">${stat.p}</td>
+                    <td class="py-2.5 px-4 text-center font-mono font-extrabold text-slate-900 dark:text-white">${stat.total}</td>
+                  </tr>`).join('')
+              : `<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada data pada kategori ini.</td></tr>`
+            }
+          </tbody>
+          <tfoot class="bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700 font-extrabold text-xs">
+            <tr>
+              <td colspan="2" class="py-3 px-4 text-right uppercase text-slate-600 dark:text-slate-300">Total Keseluruhan</td>
+              <td class="py-3 px-4 text-center font-mono text-sky-700 dark:text-sky-400">${totalL}</td>
+              <td class="py-3 px-4 text-center font-mono text-pink-700 dark:text-pink-400">${totalP}</td>
+              <td class="py-3 px-4 text-center font-mono text-slate-900 dark:text-white">${totalAll}</td>
+            </tr>
+          </tfoot>
+        </table>`;
+    };
 
     // ==================== FILTER USIA & PAGINATION KK ====================
     function calculateAge(tglStr) {
@@ -3040,7 +3559,45 @@
         if (nik.length !== 16) { showToast('NIK Kepala Keluarga wajib 16 digit!', 'error'); return; }
         const dup = findDuplicateNik(nik); if (dup) { showToast(`NIK duplikat dengan ${dup.nama}!`, 'error'); return; }
         const kkId = `kk-${noKK}`;
-        await setDoc(getPublicDoc('bip_kk', kkId), { id: kkId, noKK, dusun, rtRw, alamat, kodePos, kepalaKeluarga: kepala, version: 1, isNew: true, updatedBy: state.currentAdmin.fullName, updatedAt: new Date().toLocaleString('id-ID'), members: [{ id: `m-${Date.now()}`, nik, nama: kepala, jk: document.getElementById('kf-head-jk').value, tmptLhr: document.getElementById('kf-head-tmpt').value.toUpperCase(), tglLhr: document.getElementById('kf-head-tgl').value, gDrh:'Tdk Th', agama:'ISLAM', status:'KAWIN', hubKel:'KEPALA KELUARGA', pendidikan: document.getElementById('kf-head-pend').value, pekerjaan: document.getElementById('kf-head-pek').value, namaIbu: document.getElementById('kf-head-ibu').value.toUpperCase(), namaAyah: document.getElementById('kf-head-ayah').value.toUpperCase(), ket:'', isNew:true }] });
+        const newHeadMember = {
+          id: `m-${Date.now()}`,
+          nik,
+          nama: kepala,
+          jk: document.getElementById('kf-head-jk').value,
+          tmptLhr: document.getElementById('kf-head-tmpt').value.toUpperCase(),
+          tglLhr: document.getElementById('kf-head-tgl').value,
+          gDrh: 'Tdk Th',
+          agama: 'ISLAM',
+          status: 'KAWIN',
+          hubKel: 'KEPALA KELUARGA',
+          pendidikan: document.getElementById('kf-head-pend').value,
+          pekerjaan: document.getElementById('kf-head-pek').value,
+          kewarganegaraan: 'WNI',
+          namaIbu: document.getElementById('kf-head-ibu').value.toUpperCase(),
+          namaAyah: document.getElementById('kf-head-ayah').value.toUpperCase(),
+          ket: '',
+          isNew: true
+        };
+        const newKKDoc = {
+          id: kkId,
+          noKK,
+          dusun,
+          rtRw,
+          alamat,
+          kodePos,
+          kepalaKeluarga: kepala,
+          version: 1,
+          isNew: true,
+          updatedBy: state.currentAdmin.fullName,
+          updatedAt: new Date().toLocaleString('id-ID'),
+          members: [newHeadMember]
+        };
+        await setDoc(getPublicDoc('bip_kk', kkId), newKKDoc);
+        if (!state.kkList.some(k => k.id === kkId)) state.kkList.push(newKKDoc);
+        if (Array.isArray(state.statsKKList) && state.statsKKList.length && !state.statsKKList.some(k => k.id === kkId)) {
+          state.statsKKList.push(newKKDoc);
+        }
+        renderDetailedDashboardStats(document.getElementById('stats-dusun-filter')?.value || state.activeDusun || 'ALL');
         showToast('KK Baru berhasil ditambahkan!', 'success');
       } else {
         const id = document.getElementById('kf-id').value;
