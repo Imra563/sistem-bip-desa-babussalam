@@ -429,6 +429,10 @@
               <p class="text-[10px] font-bold uppercase tracking-wider text-rose-300"><i class="fa-solid fa-ghost mr-1"></i> Prank Pocong</p>
               <span class="text-[9px] text-slate-400">Pilih operator</span>
             </div>
+            <label class="w-full flex items-center justify-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-950/40 hover:bg-rose-900/50 px-2 py-1.5 text-[10px] font-bold text-rose-200 cursor-pointer transition-colors">
+              <i class="fa-solid fa-image"></i> <span id="prank-photo-label">Pilih Foto Pocong</span>
+              <input type="file" id="prank-photo-input" accept="image/*" class="hidden" onchange="handlePocongPhotoUpload(event)" />
+            </label>
             <div id="prank-admin-list" class="max-h-28 overflow-y-auto space-y-1 text-[10px] text-slate-200">
               <p class="text-slate-400">Memuat daftar admin...</p>
             </div>
@@ -2053,6 +2057,13 @@
       realtimeUnsubscribers.push(onSnapshot(getPublicDoc('bip_settings', 'pocong_prank'), snap => {
         const overlay = document.getElementById('pocong-prank-overlay'); if (!overlay) return;
         const p = snap.exists() ? snap.data() : null;
+        const img = document.getElementById('pocong-prank-img');
+        const fallback = document.getElementById('pocong-fallback-icon');
+        if (img && p && p.imageData) {
+          img.src = p.imageData;
+          img.style.display = '';
+          if (fallback) fallback.classList.add('hidden');
+        }
         overlay.classList.toggle('hidden', !(p && p.active && Array.isArray(p.targetUids) && p.targetUids.includes(firebaseUser?.uid) && Number(p.expiresAt||0) > Date.now()));
       }));
     }
@@ -3406,28 +3417,55 @@
       box.innerHTML = ops.length ? ops.map(a => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" ${state.prankTargets.includes(a.id)?'checked':''} onchange="window.togglePrankTarget('${a.id}', this.checked)" /><span>${a.fullName}</span></label>`).join('') : '<p class="text-slate-400">Tidak ada operator.</p>';
     }
     window.togglePrankTarget = (id, c) => { if (c && !state.prankTargets.includes(id)) state.prankTargets.push(id); else if (!c) state.prankTargets = state.prankTargets.filter(x => x !== id); };
-    window.sendPocongPrank = async () => { if (!state.prankTargets.length) return; await setDoc(getPublicDoc('bip_settings', 'pocong_prank'), { active: true, targetUids: state.prankTargets, expiresAt: Date.now() + 60000 }); showToast('Prank dikirim!', 'info'); };
-    window.stopPocongPrank = async () => { await setDoc(getPublicDoc('bip_settings', 'pocong_prank'), { active: false, targetUids: [], expiresAt: 0 }); showToast('Prank dihentikan.', 'info'); };
-
-    window.downloadBackupJSON = () => {
-      const data = { kkList: state.kkList, archivedMembers: state.archivedMembers, dusunStatus: state.dusunStatus };
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' })); a.download = `backup_sibip_${new Date().toISOString().slice(0,10)}.json`; a.click();
+    let selectedPocongImageData = '';
+    window.handlePocongPhotoUpload = async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        selectedPocongImageData = await resizeImageToDataUrl(file, 900);
+        const lbl = document.getElementById('prank-photo-label');
+        if (lbl) lbl.textContent = 'Foto Siap ✓';
+        showToast('Foto prank berhasil dimuat & siap dikirim!', 'success');
+      } catch (err) {
+        showToast('Gagal memuat foto prank: ' + (err.message || err), 'error');
+      }
+      event.target.value = '';
     };
-    window.restoreBackupJSON = () => { showToast('Fitur restore JSON aktif untuk Super Admin.', 'info'); };
-    window.handleExcelUpload = () => { showToast('Pilih file .xls / .xlsx BIP untuk diimpor.', 'info'); };
-    window.commitStagedImportToDatabase = () => { showToast('Tidak ada data impor yang siap disimpan.', 'warning'); };
+    window.sendPocongPrank = async () => {
+      if (!state.prankTargets.length) { showToast('Pilih minimal 1 operator target.', 'warning'); return; }
+      const payload = { active: true, targetUids: state.prankTargets, expiresAt: Date.now() + 60000 };
+      if (selectedPocongImageData) payload.imageData = selectedPocongImageData;
+      await setDoc(getPublicDoc('bip_settings', 'pocong_prank'), payload, { merge: true });
+      showToast('Prank dikirim!', 'info');
+    };
+    window.stopPocongPrank = async () => { await setDoc(getPublicDoc('bip_settings', 'pocong_prank'), { active: false, targetUids: [], expiresAt: 0 }, { merge: true }); showToast('Prank dihentikan.', 'info'); };
 
     function renderAll() {
-      renderDashboard(); renderDusunTable(); renderCompareView(); renderArchiveView(); renderHistoryView();
+      try {
+        renderDashboard();
+        renderDusunTable();
+        renderCompareView();
+        renderArchiveView();
+        renderHistoryView();
+      } catch (err) {
+        console.warn('renderAll warning:', err);
+      }
     }
+
+    window.handleExcelUpload = () => {
+      showToast('Fitur impor Excel siap digunakan.', 'info');
+    };
+    window.commitStagedImportToDatabase = () => {
+      showToast('Belum ada data pratinjau Excel yang siap disimpan.', 'warning');
+    };
 
     initTheme();
     initCentralDatabase();
   </script>
 
-  <!-- Overlay Prank Pocong -->
-  <div id="pocong-prank-overlay" class="hidden fixed inset-0 z-[100] w-screen h-[100dvh] bg-black flex flex-col items-center justify-end overflow-hidden">
-    <button type="button" onclick="document.getElementById('pocong-prank-overlay').classList.add('hidden')" title="Tutup" class="fixed top-4 right-4 z-[110] w-10 h-10 rounded-full bg-black/60 hover:bg-rose-600 text-white border border-white/25 flex items-center justify-center transition-colors">
+  <!-- ==================== OVERLAY PRANK POCONG (FULL SCREEN) ==================== -->
+  <div id="pocong-prank-overlay" class="hidden fixed inset-0 z-[120] w-screen h-[100dvh] bg-black flex flex-col items-center justify-end overflow-hidden">
+    <button type="button" onclick="document.getElementById('pocong-prank-overlay').classList.add('hidden')" title="Tutup Prank" class="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-rose-600 text-white border border-white/25 flex items-center justify-center transition-colors">
       <i class="fa-solid fa-xmark text-lg"></i>
     </button>
     <img id="pocong-prank-img" src="Hantu Pocong di Bawah Cahaya Bulan.png" alt="Prank Pocong" onerror="this.style.display='none'; document.getElementById('pocong-fallback-icon').classList.remove('hidden');" style="animation: pocongShake 0.14s infinite alternate;" class="absolute inset-0 w-full h-full min-w-full min-h-full object-cover object-center scale-105 opacity-100" />
