@@ -2347,6 +2347,11 @@
     // ==================== STATISTIK DATA KEPENDUDUKAN LENGKAP (10 KATEGORI) ====================
     state.activeStatsCategory = state.activeStatsCategory || 'agama';
 
+    window.selectStatsCategory = function (catKey) {
+      state.activeStatsCategory = catKey;
+      renderDetailedDashboardStats(document.getElementById('stats-dusun-filter')?.value || state.activeDusun || 'ALL');
+    };
+
     const levenshtein = (a, b) => {
       const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
       for (let i = 0; i <= a.length; i++) dp[i][0] = i;
