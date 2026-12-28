@@ -1934,15 +1934,33 @@
     function stopRealtimeListeners() { realtimeUnsubscribers.forEach(u => { try { u(); } catch (_) {} }); realtimeUnsubscribers = []; }
 
     let presenceTimer = null;
+    state.onlinePresenceMap = {};
     async function updateMyPresence(isOnline = true) {
       if (!db || !firebaseUser || !state.currentAdmin) return;
+      const uid = firebaseUser.uid;
+      const now = Date.now();
+      state.onlinePresenceMap[uid] = {
+        isOnline: Boolean(isOnline),
+        lastSeen: now,
+        fullName: state.currentAdmin.fullName || '',
+        role: state.currentAdmin.role || 'ADMIN'
+      };
       try {
-        await setDoc(getPublicDoc('bip_admins', firebaseUser.uid), {
-          isOnline: Boolean(isOnline),
-          lastSeen: Date.now()
+        await setDoc(getPublicDoc('bip_settings', 'online_presence'), {
+          admins: {
+            [uid]: state.onlinePresenceMap[uid]
+          }
         }, { merge: true });
       } catch (err) {
-        console.warn('Gagal memperbarui status kehadiran admin:', err);
+        console.warn('Gagal update bip_settings/online_presence:', err);
+      }
+      try {
+        await setDoc(getPublicDoc('bip_admins', uid), {
+          isOnline: Boolean(isOnline),
+          lastSeen: now
+        }, { merge: true });
+      } catch (err) {
+        console.warn('Gagal update bip_admins presence:', err);
       }
     }
     let presenceUiTimer = null;
@@ -1969,8 +1987,12 @@
     function isAdminCurrentlyOnline(admin) {
       if (!admin) return false;
       if (admin.id === firebaseUser?.uid) return true;
-      const last = Number(admin.lastSeen || 0);
-      return admin.isOnline === true && last > 0 && (Date.now() - last < 300000);
+      const p = state.onlinePresenceMap?.[admin.id];
+      const onlineFlag = p !== undefined ? p.isOnline === true : admin.isOnline === true;
+      const last = Number(p?.lastSeen || admin.lastSeen || 0);
+      if (!onlineFlag || last <= 0) return false;
+      // Gunakan Math.abs agar perbedaan jam antar laptop/HP tidak membuat status jadi offline
+      return Math.abs(Date.now() - last) < 600000;
     }
     function formatLastSeen(ts) {
       if (!ts) return 'Belum pernah';
@@ -2053,6 +2075,11 @@
       }));
       realtimeUnsubscribers.push(onSnapshot(getPublicDoc('bip_settings', 'dusun_status'), snap => {
         if (snap.exists() && snap.data().statuses) { state.dusunStatus = { ...state.dusunStatus, ...snap.data().statuses }; renderDashboard(); }
+      }));
+      realtimeUnsubscribers.push(onSnapshot(getPublicDoc('bip_settings', 'online_presence'), snap => {
+        state.onlinePresenceMap = (snap.exists() && snap.data().admins) ? snap.data().admins : {};
+        renderOnlineAdminsWidget();
+        if (state.currentAdmin?.role === 'SUPER_ADMIN') renderAdminAccountsTable();
       }));
       realtimeUnsubscribers.push(onSnapshot(getPublicDoc('bip_settings', 'pocong_prank'), snap => {
         const overlay = document.getElementById('pocong-prank-overlay'); if (!overlay) return;
