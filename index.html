@@ -557,6 +557,23 @@
             </div>
           </div>
 
+          <!-- Panel Admin Sedang Online / Aktif Real-Time -->
+          <div id="online-admins-panel" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="relative flex h-2.5 w-2.5">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <h3 class="text-sm font-extrabold text-slate-800 dark:text-white">Admin Sedang Login / Aktif</h3>
+              </div>
+              <span id="online-admins-count-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">0 Online</span>
+            </div>
+            <div id="online-admins-list" class="flex flex-wrap gap-2.5">
+              <p class="text-xs text-slate-400">Memuat status kehadiran admin...</p>
+            </div>
+          </div>
+
           <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
             <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1506,11 +1523,30 @@
     </div>
   </div>
 
-  <!-- OVERLAY PRANK POCONG -->
-  <div id="pocong-prank-overlay" class="hidden fixed inset-0 z-[9999] bg-black flex items-center justify-center overflow-hidden" role="alertdialog" aria-label="Kejutan">
-    <div class="absolute inset-0 bg-black/90"></div>
-    <img src="https://placehold.co/400x600/000000/ffffff?text=KEJUTAN" alt="Foto kejutan" class="relative z-10 max-h-[92vh] max-w-[96vw] object-contain animate-pulse" style="filter:contrast(1.15);animation:pocongShake .12s infinite alternate" />
-    <div class="absolute bottom-5 z-20 text-white text-xs font-bold tracking-[0.3em]">KEJUTAN</div>
+  <!-- ==================== MODAL: KONFIRMASI HAPUS AKUN ADMIN ==================== -->
+  <div id="modal-delete-admin" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700 animate-slide-up">
+      <div class="px-5 py-4 bg-rose-700 text-white flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-bold flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation"></i> Konfirmasi Hapus Akun Admin</h3>
+        <button type="button" onclick="closeModal('modal-delete-admin')" class="text-rose-100 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <input type="hidden" id="del-admin-id" />
+        <div class="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-3.5 rounded-xl text-rose-900 dark:text-rose-200">
+          <p class="font-bold text-sm" id="del-admin-name">-</p>
+          <p class="font-mono text-[11px] mt-0.5" id="del-admin-email">-</p>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+          Apakah Anda yakin ingin menghapus akun admin ini? Akun yang dihapus tidak akan bisa mengakses dashboard SI-BIP Desa Babussalam lagi.
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modal-delete-admin')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold">Batal</button>
+          <button type="button" onclick="confirmDeleteAdminAccount()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-trash-can"></i> Ya, Hapus Akun
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ==================== FIREBASE REALTIME & APPLICATION LOGIC ==================== -->
@@ -1658,24 +1694,52 @@
     };
 
     window.handleMyProfilePhotoUpload = async function (event) {
-      const file = event.target.files[0]; if (!file || !state.currentAdmin) return;
+      const file = event.target.files?.[0];
+      if (!file || !state.currentAdmin) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('File harus berupa gambar (JPG/PNG/WEBP).', 'warning');
+        event.target.value = '';
+        return;
+      }
       try {
-        const dataUrl = await resizeImageToDataUrl(file, 240);
-        localStorage.setItem(`sibip_photo_${state.currentAdmin.id}`, dataUrl);
+        const dataUrl = await resizeImageToDataUrl(file, 180);
         state.currentAdmin.photoUrl = dataUrl;
-        if (db && firebaseUser) await updateDoc(getPublicDoc('bip_admins', state.currentAdmin.id), { photoUrl: dataUrl });
+        try {
+          localStorage.setItem(`sibip_photo_${state.currentAdmin.id}`, dataUrl);
+        } catch (storageErr) {
+          console.warn('LocalStorage penuh:', storageErr);
+        }
         updateSidebarAvatar();
+
+        if (db && firebaseUser) {
+          try {
+            await setDoc(getPublicDoc('bip_admins', state.currentAdmin.id), { photoUrl: dataUrl }, { merge: true });
+          } catch (cloudErr) {
+            console.warn('Gagal sinkron foto ke Firestore:', cloudErr);
+            showToast('Foto tampil di perangkat ini (sinkron cloud tertunda).', 'warning');
+            event.target.value = '';
+            return;
+          }
+        }
         showToast('Foto profil berhasil diperbarui!', 'success');
-      } catch (err) { showToast('Gagal memproses foto: ' + err.message, 'error'); }
+      } catch (err) {
+        showToast('Gagal memproses foto: ' + (err.message || err), 'error');
+      }
       event.target.value = '';
     };
 
     window.removeMyProfilePhoto = async function () {
       if (!state.currentAdmin) return;
-      localStorage.removeItem(`sibip_photo_${state.currentAdmin.id}`);
+      try { localStorage.removeItem(`sibip_photo_${state.currentAdmin.id}`); } catch (_) {}
       state.currentAdmin.photoUrl = '';
-      if (db && firebaseUser) await updateDoc(getPublicDoc('bip_admins', state.currentAdmin.id), { photoUrl: '' });
       updateSidebarAvatar();
+      if (db && firebaseUser) {
+        try {
+          await setDoc(getPublicDoc('bip_admins', state.currentAdmin.id), { photoUrl: '' }, { merge: true });
+        } catch (err) {
+          console.warn('Gagal hapus foto di Firestore:', err);
+        }
+      }
       showToast('Foto profil dihapus.', 'info');
     };
 
@@ -1845,6 +1909,7 @@
               if (wBar) wBar.style.width = '0%';
               document.getElementById('login-screen').classList.add('hidden');
               document.getElementById('app-shell').classList.remove('hidden');
+              startAdminPresence();
               applyRolePermissionsUI();
               renderAll();
             }, 1250);
@@ -1859,6 +1924,77 @@
     }
 
     function stopRealtimeListeners() { realtimeUnsubscribers.forEach(u => { try { u(); } catch (_) {} }); realtimeUnsubscribers = []; }
+
+    let presenceTimer = null;
+    async function updateMyPresence(isOnline = true) {
+      if (!db || !firebaseUser || !state.currentAdmin) return;
+      try {
+        await updateDoc(getPublicDoc('bip_admins', firebaseUser.uid), {
+          isOnline,
+          lastSeen: Date.now()
+        });
+      } catch (_) {}
+    }
+    function startAdminPresence() {
+      stopAdminPresence();
+      updateMyPresence(true);
+      presenceTimer = setInterval(() => updateMyPresence(true), 30000);
+    }
+    function stopAdminPresence() {
+      if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+    }
+    window.addEventListener('beforeunload', () => { updateMyPresence(false); });
+
+    function isAdminCurrentlyOnline(admin) {
+      if (!admin) return false;
+      if (admin.id === firebaseUser?.uid) return true;
+      return Boolean(admin.isOnline) && (Date.now() - Number(admin.lastSeen || 0) < 120000);
+    }
+    function formatLastSeen(ts) {
+      if (!ts) return 'Belum pernah';
+      const diffSec = Math.floor((Date.now() - Number(ts)) / 1000);
+      if (diffSec < 60) return 'Baru saja';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin} mnt lalu`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr} jam lalu`;
+      return new Date(Number(ts)).toLocaleDateString('id-ID');
+    }
+
+    function renderOnlineAdminsWidget() {
+      const box = document.getElementById('online-admins-list');
+      const badge = document.getElementById('online-admins-count-badge');
+      if (!box) return;
+      const list = state.adminAccounts || [];
+      if (!list.length) {
+        box.innerHTML = `<p class="text-xs text-slate-400">Belum ada data admin.</p>`;
+        if (badge) badge.textContent = '0 Online';
+        return;
+      }
+      const sorted = [...list].sort((a, b) => Number(isAdminCurrentlyOnline(b)) - Number(isAdminCurrentlyOnline(a)));
+      const onlineCount = sorted.filter(a => isAdminCurrentlyOnline(a)).length;
+      if (badge) badge.textContent = `${onlineCount} Online`;
+      box.innerHTML = sorted.map(a => {
+        const online = isAdminCurrentlyOnline(a);
+        const isMe = a.id === firebaseUser?.uid;
+        return `
+          <div class="flex items-center gap-2.5 px-3 py-2 rounded-xl border ${online ? 'bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 opacity-75'}">
+            <div class="relative shrink-0">
+              <div class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-200">
+                ${a.photoUrl ? `<img src="${a.photoUrl}" class="w-full h-full object-cover" />` : `<i class="fa-solid fa-user"></i>`}
+              </div>
+              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 ${online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 dark:text-white truncate">${a.fullName}${isMe ? ' <span class="text-[10px] theme-text">(Anda)</span>' : ''}</p>
+              <p class="text-[10px] ${online ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-slate-500 dark:text-slate-400'}">
+                ${online ? 'Sedang Aktif' : `Terakhir: ${formatLastSeen(a.lastSeen)}`}
+              </p>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
     function setupRealtimeListeners() {
       if (!firebaseUser || !state.currentAdmin) return;
       stopRealtimeListeners();
@@ -1866,14 +2002,15 @@
       if (!allowed.length) return;
       const scopeQuery = (n) => query(getPublicCol(n), where('dusun', 'in', allowed));
 
-      if (state.currentAdmin.role === 'SUPER_ADMIN') {
-        realtimeUnsubscribers.push(onSnapshot(getPublicCol('bip_admins'), snap => {
-          state.adminAccounts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          const ref = state.adminAccounts.find(a => a.id === state.currentAdmin?.id);
-          if (ref) { state.currentAdmin = ref; updateSidebarAvatar(); }
+      realtimeUnsubscribers.push(onSnapshot(getPublicCol('bip_admins'), snap => {
+        state.adminAccounts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const ref = state.adminAccounts.find(a => a.id === state.currentAdmin?.id);
+        if (ref) { state.currentAdmin = ref; updateSidebarAvatar(); }
+        renderOnlineAdminsWidget();
+        if (state.currentAdmin?.role === 'SUPER_ADMIN') {
           renderAdminAccountsTable(); renderPrankAdminList();
-        }));
-      }
+        }
+      }));
       realtimeUnsubscribers.push(onSnapshot(scopeQuery('bip_kk'), snap => {
         state.kkList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         if (state.selectedKKId && !document.getElementById('modal-kk-detail').classList.contains('hidden')) {
@@ -1917,7 +2054,11 @@
     };
 
     window.handleAdminLogout = async function (forced = false) {
-      if (state.currentAdmin && !forced) await writeAuditLog('Sistem', '-', '-', state.currentAdmin.fullName, 'Logout', 'SESI ADMIN', 'Aktif', 'Keluar dari sistem');
+      if (state.currentAdmin && !forced) {
+        await updateMyPresence(false);
+        await writeAuditLog('Sistem', '-', '-', state.currentAdmin.fullName, 'Logout', 'SESI ADMIN', 'Aktif', 'Keluar dari sistem');
+      }
+      stopAdminPresence();
       stopRealtimeListeners(); state.currentAdmin = null; state.kkList = []; state.selectedKKIds.clear();
       if (auth && auth.currentUser) await signOut(auth);
       document.getElementById('app-shell').classList.add('hidden');
@@ -2946,17 +3087,80 @@
     // ==================== MANAJEMEN ADMIN & PRANK ====================
     function renderAdminAccountsTable() {
       const tb = document.getElementById('admin-accounts-tbody'); if (!tb) return;
-      tb.innerHTML = state.adminAccounts.map(a => `
+      tb.innerHTML = state.adminAccounts.map(a => {
+        const online = isAdminCurrentlyOnline(a);
+        const roleBadge = a.role === 'SUPER_ADMIN'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">SUPER ADMIN</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">ADMIN OPERATOR</span>';
+        const dusunText = a.role === 'SUPER_ADMIN' ? 'Semua (5 Dusun)' : ((a.allowedDusun || []).join(', ') || '-');
+        const perms = [];
+        if (a.role === 'SUPER_ADMIN' || a.canImport) perms.push('Impor');
+        if (a.role === 'SUPER_ADMIN' || a.canExport) perms.push('Ekspor');
+        const isMe = a.id === firebaseUser?.uid;
+        return `
         <tr class="whitespace-nowrap hover:bg-slate-50 dark:hover:bg-slate-800/40">
-          <td class="py-3 px-4 font-bold flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex items-center justify-center">${a.photoUrl?`<img src="${a.photoUrl}" class="w-full h-full object-cover"/>`:`<i class="fa-solid fa-user text-slate-500"></i>`}</div>${a.fullName}</td>
-          <td class="py-3 px-4 font-mono">${a.username}</td>
-          <td class="py-3 px-4 font-bold">${a.role}</td>
-          <td class="py-3 px-4">${a.role==='SUPER_ADMIN'?'Semua Dusun':(a.allowedDusun||[]).join(', ')}</td>
-          <td class="py-3 px-4">${a.canImport?'Impor ':''}${a.canExport?'Ekspor':''}</td>
-          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.active?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-800'}">${a.active?'Aktif':'Nonaktif'}</span></td>
-          <td class="py-3 px-4 text-right"><button onclick="openAdminFormModal('${a.id}')" class="px-3 py-1 rounded-lg theme-btn-primary font-bold">Edit</button></td>
-        </tr>`).join('');
+          <td class="py-3 px-4 font-bold flex items-center gap-2.5">
+            <div class="relative w-8 h-8 shrink-0">
+              <div class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex items-center justify-center">${a.photoUrl ? `<img src="${a.photoUrl}" class="w-full h-full object-cover"/>` : `<i class="fa-solid fa-user text-slate-500"></i>`}</div>
+              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 ${online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-slate-800 dark:text-white">${a.fullName || '-'}${isMe ? ' <span class="text-[10px] theme-text">(Anda)</span>' : ''}</p>
+              <p class="text-[10px] ${online ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">${online ? 'Online' : formatLastSeen(a.lastSeen)}</p>
+            </div>
+          </td>
+          <td class="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300">${a.username || '-'}</td>
+          <td class="py-3 px-4">${roleBadge}</td>
+          <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 max-w-[180px] truncate" title="${dusunText}">${dusunText}</td>
+          <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">${perms.join(' • ') || '-'}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.active !== false ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'}">
+              ${a.active !== false ? 'Aktif' : 'Nonaktif'}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right space-x-1">
+            <button type="button" onclick="openAdminFormModal('${a.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px]"><i class="fa-solid fa-pen mr-1"></i>Edit</button>
+            ${!isMe ? `<button type="button" onclick="deleteAdminAccount('${a.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-[11px]"><i class="fa-solid fa-trash-can mr-1"></i>Hapus</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
     }
+    window.deleteAdminAccount = function (id) {
+      if (state.currentAdmin?.role !== 'SUPER_ADMIN') {
+        showToast('Hanya Super Admin yang dapat menghapus akun admin.', 'error');
+        return;
+      }
+      if (!id || id === firebaseUser?.uid) {
+        showToast('Anda tidak dapat menghapus akun yang sedang digunakan.', 'warning');
+        return;
+      }
+      const target = state.adminAccounts.find(x => x.id === id);
+      if (!target) return;
+      document.getElementById('del-admin-id').value = id;
+      document.getElementById('del-admin-name').textContent = target.fullName || '-';
+      document.getElementById('del-admin-email').textContent = target.username || id;
+      document.getElementById('modal-delete-admin').classList.remove('hidden');
+    };
+    window.confirmDeleteAdminAccount = async function () {
+      const id = document.getElementById('del-admin-id').value;
+      if (!id || id === firebaseUser?.uid) {
+        closeModal('modal-delete-admin');
+        return;
+      }
+      const target = state.adminAccounts.find(x => x.id === id);
+      if (!target) {
+        closeModal('modal-delete-admin');
+        return;
+      }
+      try {
+        await deleteDoc(getPublicDoc('bip_admins', id));
+        await writeAuditLog('Sistem', '-', '-', target.fullName || target.username, 'Manajemen Admin', 'HAPUS ADMIN', target.username || id, 'Akun dihapus');
+        closeModal('modal-delete-admin');
+        showToast(`Akun admin ${target.fullName || target.username} berhasil dihapus.`, 'success');
+      } catch (err) {
+        showToast('Gagal menghapus admin: ' + (err.message || err), 'error');
+      }
+    };
     window.openAdminFormModal = function (id) {
       const a = id ? state.adminAccounts.find(x => x.id === id) : null;
       document.getElementById('admin-form-title').textContent = a ? `Edit Admin: ${a.fullName}` : 'Tambah Akun Admin Baru';
