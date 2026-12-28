@@ -105,12 +105,73 @@
       --accent-soft: #eff6ff;
     }
 
-    /* Terapkan warna tema kustom ke tombol aktif & aksen utama */
-    .nav-btn.bg-blue-700 {
+    /* Terapkan warna tema kustom ke seluruh elemen aksen utama aplikasi */
+    .nav-btn.bg-blue-700,
+    .bg-blue-600,
+    .bg-blue-700,
+    .bg-blue-800,
+    .bg-blue-900 {
       background-color: var(--accent-color) !important;
     }
-    .bnav-btn.text-blue-600 {
+    .hover\:bg-blue-700:hover,
+    .hover\:bg-blue-800:hover {
+      background-color: var(--accent-dark) !important;
+    }
+    .bnav-btn.text-blue-600,
+    .text-blue-600,
+    .text-blue-700,
+    .text-blue-800,
+    .text-blue-900 {
       color: var(--accent-color) !important;
+    }
+    .border-blue-200,
+    .border-blue-300,
+    .focus\:border-blue-500:focus,
+    .focus\:border-blue-600:focus {
+      border-color: var(--accent-color) !important;
+    }
+    .from-blue-900 {
+      --tw-gradient-from: var(--accent-dark) var(--tw-gradient-from-position) !important;
+    }
+    .via-blue-800 {
+      --tw-gradient-via: var(--accent-color) var(--tw-gradient-via-position) !important;
+    }
+    .to-indigo-950,
+    .to-indigo-700,
+    .to-indigo-600 {
+      --tw-gradient-to: var(--accent-dark) var(--tw-gradient-to-position) !important;
+    }
+    .from-blue-500,
+    .from-blue-700 {
+      --tw-gradient-from: var(--accent-color) var(--tw-gradient-from-position) !important;
+    }
+    /* Paksa banner utama & gradien biru langsung mengikuti warna tema */
+    .bg-gradient-to-br.from-blue-900,
+    .bg-gradient-to-r.from-blue-900,
+    .bg-gradient-to-r.from-blue-700 {
+      background-image: linear-gradient(135deg, var(--accent-dark), var(--accent-color)) !important;
+    }
+    .bg-blue-700\/70 {
+      background-color: color-mix(in srgb, var(--accent-dark) 75%, transparent) !important;
+    }
+    .border-blue-400\/40 {
+      border-color: color-mix(in srgb, white 35%, transparent) !important;
+    }
+    .bg-blue-50,
+    .bg-blue-50\/40,
+    .bg-blue-50\/60,
+    .bg-blue-50\/70 {
+      background-color: color-mix(in srgb, var(--accent-color) 10%, transparent) !important;
+    }
+    .dark .bg-blue-900\/30,
+    .dark .bg-blue-900\/40,
+    .dark .bg-blue-950\/30,
+    .dark .bg-blue-950\/40 {
+      background-color: color-mix(in srgb, var(--accent-color) 22%, transparent) !important;
+    }
+    .dark .text-blue-300,
+    .dark .text-blue-400 {
+      color: color-mix(in srgb, var(--accent-color) 70%, white) !important;
     }
   </style>
 </head>
@@ -930,6 +991,37 @@
           <div><label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Lengkap Petugas *</label><input type="text" id="af-fullname" required placeholder="Contoh: Budi Santoso" class="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl" /></div>
           <div><label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Email Login Firebase *</label><input type="email" id="af-username" required placeholder="admin.klui@desa.id" class="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl font-mono" /></div>
           <div class="sm:col-span-2"><label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Firebase Authentication UID *</label><input type="text" id="af-uid" required placeholder="Tempel UID dari Firebase Authentication" class="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl font-mono" /></div>
+          <!-- Khusus Super Admin: Foto Profil & Reset Password Admin -->
+          <div class="sm:col-span-2 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
+            <div class="flex items-center gap-3">
+              <div class="w-14 h-14 rounded-xl bg-slate-200 dark:bg-slate-700 overflow-hidden flex items-center justify-center shrink-0 border border-slate-300 dark:border-slate-600">
+                <img id="af-photo-preview" src="" alt="Foto Admin" class="hidden w-full h-full object-cover" />
+                <i id="af-photo-icon" class="fa-solid fa-user-shield text-xl text-slate-400"></i>
+              </div>
+              <div class="flex-1 space-y-1.5">
+                <p class="font-bold text-slate-700 dark:text-slate-200">Foto Profil Admin</p>
+                <div class="flex flex-wrap gap-2">
+                  <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-upload"></i> Upload Foto
+                    <input type="file" id="af-photo-input" accept="image/*" class="hidden" onchange="handleAdminFormPhotoUpload(event)" />
+                  </label>
+                  <button type="button" onclick="removeAdminFormPhoto()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 font-semibold">
+                    <i class="fa-solid fa-trash-can"></i> Hapus
+                  </button>
+                </div>
+                <input type="hidden" id="af-photo-url" />
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p class="font-bold text-slate-700 dark:text-slate-200">Ganti Password Admin</p>
+                <p class="text-[10px] text-slate-500">Kirim tautan reset password resmi ke email admin via Firebase Auth.</p>
+              </div>
+              <button type="button" onclick="sendAdminPasswordResetEmail()" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold inline-flex items-center justify-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-key"></i> Kirim Reset Password
+              </button>
+            </div>
+          </div>
           <div>
             <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Tingkat Hak Akses *</label>
             <select id="af-role" onchange="toggleAdminPermissionsFields()" class="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
@@ -1244,7 +1336,7 @@
   <!-- ==================== FIREBASE REALTIME & APPLICATION LOGIC (100% DATABASE SAMA) ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
       onSnapshot, collection, writeBatch, query, where
@@ -1274,24 +1366,40 @@
       archiveDusunFilter: 'ALL',
       compareFilter: 'ALL',
       selectedKKId: null,
-      selectedKKIds: new Set(), // State seleksi banyak KK
-      currentAdmin: null,
-      adminAccounts: [],
-      dusunStatus: {
-        'Klui': 'Belum diperbarui',
-        'Lendang Luar': 'Belum diperbarui',
-        'Setangi': 'Belum diperbarui',
-        'Malimbu': 'Belum diperbarui',
-        'Badung': 'Belum diperbarui'
-      },
+      selectedKKIds: new Set(),
       kkList: [],
       originalSnapshot: [],
       archivedMembers: [],
       historyLogs: [],
+      adminAccounts: [],
+      dusunStatus: {},
       stagedImportKKs: [],
+      stagedImportFileName: '',
+      currentAdmin: null,
       dbReady: false,
-      prankTargets: [],
       isExporting: false
+    };
+
+    function darkenHex(hex, amount = 0.2) {
+      let c = String(hex || '#2563eb').replace('#', '');
+      if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
+      const num = parseInt(c, 16);
+      const r = Math.max(0, Math.round(((num >> 16) & 255) * (1 - amount)));
+      const g = Math.max(0, Math.round(((num >> 8) & 255) * (1 - amount)));
+      const b = Math.max(0, Math.round((num & 255) * (1 - amount)));
+      return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
+    }
+
+    window.applyAccentColor = function (hexColor, silent = false) {
+      if (!hexColor) return;
+      document.documentElement.style.setProperty('--accent-color', hexColor);
+      document.documentElement.style.setProperty('--accent-dark', darkenHex(hexColor, 0.22));
+      localStorage.setItem('sibip_accent_color', hexColor);
+      const picker = document.getElementById('custom-accent-picker');
+      const hexLabel = document.getElementById('active-accent-hex');
+      if (picker && picker.value.toLowerCase() !== hexColor.toLowerCase()) picker.value = hexColor;
+      if (hexLabel) hexLabel.textContent = hexColor.toUpperCase();
+      if (!silent) showToast(`Warna tema seluruh aplikasi diubah ke ${hexColor.toUpperCase()}.`, 'info');
     };
 
     window.state = state;
@@ -1323,17 +1431,6 @@
       applyAccentColor(savedAccent, true);
       applyProfilePhotoUI(localStorage.getItem('sibip_profile_photo') || '');
     }
-
-    window.applyAccentColor = function (hexColor, silent = false) {
-      if (!hexColor) return;
-      document.documentElement.style.setProperty('--accent-color', hexColor);
-      localStorage.setItem('sibip_accent_color', hexColor);
-      const picker = document.getElementById('custom-accent-picker');
-      const hexLabel = document.getElementById('active-accent-hex');
-      if (picker && picker.value.toLowerCase() !== hexColor.toLowerCase()) picker.value = hexColor;
-      if (hexLabel) hexLabel.textContent = hexColor.toUpperCase();
-      if (!silent) showToast(`Warna tema diubah ke ${hexColor.toUpperCase()}.`, 'info');
-    };
 
     function applyProfilePhotoUI(dataUrl) {
       const sideImg = document.getElementById('sidebar-admin-avatar');
@@ -1723,9 +1820,12 @@
       tbody.innerHTML = state.adminAccounts.map(acc => {
         const isDefault = acc.role === 'SUPER_ADMIN';
         const dusunLabel = acc.role === 'SUPER_ADMIN' ? 'Seluruh Dusun (5 Dusun)' : (acc.allowedDusun && acc.allowedDusun.length === 5 ? 'Semua Dusun' : (acc.allowedDusun || []).join(', ') || 'Tidak ada');
+        const avatarHtml = acc.photoUrl
+          ? `<img src="${acc.photoUrl}" alt="${acc.fullName}" class="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+          : `<div class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center shrink-0"><i class="fa-solid fa-user-shield text-xs"></i></div>`;
         return `
           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-            <td class="py-3 px-4 font-bold text-slate-800 dark:text-white">${acc.fullName}</td>
+            <td class="py-3 px-4 font-bold text-slate-800 dark:text-white"><div class="flex items-center gap-2.5">${avatarHtml}<span>${acc.fullName}</span></div></td>
             <td class="py-3 px-4 font-mono text-blue-700 dark:text-blue-400">${acc.username || acc.email || "-"}</td>
             <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${acc.role === 'SUPER_ADMIN' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">${acc.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'}</span></td>
             <td class="py-3 px-4 text-slate-600 dark:text-slate-300">${dusunLabel}</td>
@@ -1753,6 +1853,7 @@
         document.getElementById('af-role').value = acc.role;
         document.getElementById('af-can-import').checked = !!acc.canImport;
         document.getElementById('af-can-export').checked = !!acc.canExport;
+        setAdminFormPhotoPreview(acc.photoUrl || '');
         const allowed = acc.allowedDusun || [];
         document.querySelectorAll('.af-dusun-cb').forEach(cb => cb.checked = allowed.includes(cb.value));
         document.getElementById('af-dusun-all').checked = allowed.length === 5;
@@ -1760,10 +1861,63 @@
         document.getElementById('admin-form-title').textContent = 'Tambah Akun Admin Baru';
         document.getElementById('af-fullname').value = ''; document.getElementById('af-username').value = ''; document.getElementById('af-uid').value = '';
         document.getElementById('af-role').value = 'ADMIN'; document.getElementById('af-can-import').checked = true; document.getElementById('af-can-export').checked = true;
+        setAdminFormPhotoPreview('');
         toggleAllDusunCheckboxes(true);
       }
       toggleAdminPermissionsFields();
       document.getElementById('modal-admin-form').classList.remove('hidden');
+    };
+
+    function setAdminFormPhotoPreview(dataUrl) {
+      const hidden = document.getElementById('af-photo-url');
+      const img = document.getElementById('af-photo-preview');
+      const icon = document.getElementById('af-photo-icon');
+      if (hidden) hidden.value = dataUrl || '';
+      if (img && icon) {
+        img.src = dataUrl || '';
+        img.classList.toggle('hidden', !dataUrl);
+        icon.classList.toggle('hidden', !!dataUrl);
+      }
+    }
+
+    window.handleAdminFormPhotoUpload = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxSize = 240;
+          let w = img.width, h = img.height;
+          if (w > h) { if (w > maxSize) { h = Math.round((h * maxSize) / w); w = maxSize; } }
+          else { if (h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; } }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          setAdminFormPhotoPreview(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    };
+
+    window.removeAdminFormPhoto = function () {
+      setAdminFormPhotoPreview('');
+    };
+
+    window.sendAdminPasswordResetEmail = async function () {
+      if (state.currentAdmin?.role !== 'SUPER_ADMIN') return;
+      const email = document.getElementById('af-username').value.trim().toLowerCase();
+      if (!email) { showToast('Isi email admin terlebih dahulu.', 'warning'); return; }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast(`Email reset password terkirim ke ${email}.`, 'success');
+        await writeAuditLog('Sistem', '-', '-', email, 'Manajemen Admin', 'RESET PASSWORD', '-', `Tautan reset dikirim ke ${email}`);
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal mengirim email reset password: ' + err.message, 'error');
+      }
     };
     window.toggleAdminPermissionsFields = function () { document.getElementById('af-operator-permissions').classList.toggle('hidden', document.getElementById('af-role').value === 'SUPER_ADMIN'); };
     window.toggleAllDusunCheckboxes = function (checked) { document.querySelectorAll('.af-dusun-cb').forEach(cb => cb.checked = checked); };
@@ -1778,11 +1932,12 @@
       const role = document.getElementById('af-role').value;
       const canImport = role === 'SUPER_ADMIN' ? true : document.getElementById('af-can-import').checked;
       const canExport = role === 'SUPER_ADMIN' ? true : document.getElementById('af-can-export').checked;
+      const photoUrl = document.getElementById('af-photo-url')?.value || '';
       const allowedDusun = role === 'SUPER_ADMIN' ? [...DUSUN_LIST] : Array.from(document.querySelectorAll('.af-dusun-cb:checked')).map(cb => cb.value);
       if (!uid || !fullName || !username || !allowedDusun.length) return;
       const targetId = id || uid;
       const existing = state.adminAccounts.find(a => a.id === targetId);
-      const payload = { uid, fullName, username, email: username, role, allowedDusun, canImport, canExport, active: existing ? existing.active : true, updatedAt: new Date().toISOString() };
+      const payload = { uid, fullName, username, email: username, role, allowedDusun, canImport, canExport, photoUrl, active: existing ? existing.active : true, updatedAt: new Date().toISOString() };
       await setDoc(getPublicDoc('bip_admins', targetId), payload, { merge: true });
       await writeAuditLog('Sistem', '-', '-', fullName, 'Manajemen Admin', 'AKUN ADMIN', existing ? existing.username : '-', `${id ? 'Ubah' : 'Daftarkan'} profil ${username}`);
       closeModal('modal-admin-form');
@@ -2058,16 +2213,26 @@
               if (oldV !== newV) diffs.push(`${col.label}: "${oldV || '-'}" → "${newV || '-'}"`);
             });
             if (diffs.length || (m.changedFields && m.changedFields.length)) {
-              results.push({ status: 'MODIFIED', nik: m.nik || '-', nama: m.nama || '-', noKK: kk.noKK || '-', dusun: kk.dusun || '-', kkId: kk.id, member: m, oldMember: orig.member, diffs: diffs.length ? diffs : m.changedFields });
+              results.push({ status: 'MODIFIED', nik: m.nik || '-', nama: m.nama || '-', noKK: kk.noKK || '-', dusun: kk.dusun || '-', kkId: kk.id, member: m, oldMember: orig.member, diffs });
             } else {
-              results.push({ status: 'UNCHANGED', nik: m.nik || '-', nama: m.nama || '-', noKK: kk.noKK || '-', dusun: kk.dusun || '-', kkId: kk.id, member: m, oldMember: orig.member, diffs: [] });
+              results.push({ status: 'UNCHANGED', nik: m.nik || '-', nama: m.nama || '-', noKK: kk.noKK || '-', dusun: kk.dusun || '-', kkId: kk.id, member: m, oldMember: orig.member, diffs: ['Tidak ada perubahan'] });
             }
           }
         });
       });
 
       (state.archivedMembers || []).forEach(a => {
-        results.push({ status: 'DELETED', nik: a.nik || '-', nama: a.nama || '-', noKK: a.noKK || '-', dusun: a.dusun || '-', kkId: a.kkId || '', member: a, oldMember: a, diffs: [a.reason || a.alasan || 'Dihapus (MD/PD)'] });
+        results.push({
+          status: 'DELETED',
+          nik: a.nik || a.member?.nik || '-',
+          nama: a.nama || a.namaPenduduk || a.member?.nama || '-',
+          noKK: a.noKK || '-',
+          dusun: a.dusun || '-',
+          kkId: a.kkId || null,
+          member: a.member || a,
+          oldMember: null,
+          diffs: [a.reason || a.alasan || 'Dihapus (MD/PD)']
+        });
       });
 
       return results;
@@ -2090,16 +2255,16 @@
         NEW: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Baru</span>',
         MODIFIED: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Berubah</span>',
         DELETED: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">Dihapus</span>',
-        UNCHANGED: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Tetap</span>'
+        UNCHANGED: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Tetap</span>'
       };
       tbody.innerHTML = filtered.slice(0, 300).map(item => `
         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
           <td class="py-2.5 px-4">${badgeMap[item.status] || item.status}</td>
           <td class="py-2.5 px-4 font-mono">${maskSensitiveId(item.nik, item.dusun)}</td>
-          <td class="py-2.5 px-4 font-bold">${item.nama}</td>
-          <td class="py-2.5 px-4"><span class="font-mono">${maskSensitiveId(item.noKK, item.dusun)}</span><span class="block text-[10px] text-slate-400">${item.dusun}</span></td>
-          <td class="py-2.5 px-4 text-slate-600 dark:text-slate-300">${item.diffs.length ? item.diffs.slice(0, 2).join('; ') : 'Tidak ada perubahan'}</td>
-          <td class="py-2.5 px-4 text-right">${item.kkId ? `<button onclick="openKKDetailModal('${item.kkId}')" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-bold text-[11px]">Lihat KK</button>` : '-'}</td>
+          <td class="py-2.5 px-4 font-bold text-slate-800 dark:text-white">${item.nama}</td>
+          <td class="py-2.5 px-4 font-mono">${maskSensitiveId(item.noKK, item.dusun)}<span class="block text-[10px] text-slate-400 font-sans">${item.dusun}</span></td>
+          <td class="py-2.5 px-4 text-slate-600 dark:text-slate-300">${(item.diffs || []).join('; ')}</td>
+          <td class="py-2.5 px-4 text-right">${item.kkId ? `<button onclick="openKKDetailModal('${item.kkId}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold">Lihat</button>` : '-'}</td>
         </tr>
       `).join('');
     }
@@ -2107,42 +2272,119 @@
     function renderArchiveView() {
       const tbody = document.getElementById('archive-tbody');
       const totalBadge = document.getElementById('archive-total-badge');
-      const tabs = document.getElementById('archive-dusun-tabs');
+      const tabsEl = document.getElementById('archive-dusun-tabs');
       if (totalBadge) totalBadge.textContent = (state.archivedMembers || []).length;
-      if (tabs) {
-        tabs.innerHTML = ['ALL', ...DUSUN_LIST].map(d => {
-          const active = state.archiveDusunFilter === d;
-          return `<button onclick="setArchiveDusunFilter('${d}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${active ? 'bg-rose-600 text-white border-rose-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${d === 'ALL' ? 'Semua Dusun' : d}</button>`;
-        }).join('');
+      if (tabsEl) {
+        tabsEl.innerHTML = ['ALL', ...DUSUN_LIST].map(d => `
+          <button onclick="setArchiveDusunFilter('${d}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${state.archiveDusunFilter === d ? 'bg-rose-600 text-white border-rose-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-rose-50'}">
+            ${d === 'ALL' ? 'Semua Dusun' : d}
+          </button>
+        `).join('');
       }
       if (!tbody) return;
       const q = (document.getElementById('archive-search-input')?.value || '').toLowerCase().trim();
       const reasonFilter = document.getElementById('archive-reason-filter')?.value || 'ALL';
-      const list = (state.archivedMembers || []).filter(a => {
-        if (state.archiveDusunFilter !== 'ALL' && a.dusun !== state.archiveDusunFilter) return false;
-        const reasonText = String(a.reason || a.alasan || '').toUpperCase();
-        if (reasonFilter === 'MD' && !reasonText.includes('MD') && !reasonText.includes('MENINGGAL')) return false;
-        if (reasonFilter === 'PD' && !reasonText.includes('PD') && !reasonText.includes('PINDAH')) return false;
-        if (q && !(String(a.nama || '').toLowerCase().includes(q) || String(a.nik || '').toLowerCase().includes(q) || String(a.noKK || '').toLowerCase().includes(q) || String(a.note || '').toLowerCase().includes(q))) return false;
-        return true;
-      }).sort((a, b) => (b.deletedAtMs || 0) - (a.deletedAtMs || 0));
+      const list = (state.archivedMembers || [])
+        .filter(a => {
+          if (state.archiveDusunFilter !== 'ALL' && a.dusun !== state.archiveDusunFilter) return false;
+          if (reasonFilter !== 'ALL' && !String(a.reason || a.alasan || '').toUpperCase().includes(reasonFilter)) return false;
+          if (q) {
+            const hay = `${a.nama || a.namaPenduduk || a.member?.nama || ''} ${a.nik || a.member?.nik || ''} ${a.noKK || ''} ${a.note || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => (b.deletedAtMs || 0) - (a.deletedAtMs || 0));
 
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-10 text-center text-slate-400">Belum ada data arsip hapus (MD/PD).</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="py-10 text-center text-slate-400">Tidak ada data arsip hapus (MD/PD) sesuai filter.</td></tr>';
         return;
       }
-      tbody.innerHTML = list.map(a => `
+      tbody.innerHTML = list.map(a => {
+        const displayName = a.nama || a.namaPenduduk || a.member?.nama || '-';
+        const displayNik = a.nik || a.member?.nik || '-';
+        const displayNoKK = a.noKK || a.kk?.noKK || '-';
+        const canRestore = canAccessDusun(a.dusun);
+        return `
         <tr class="hover:bg-rose-50/30 dark:hover:bg-slate-800/50">
           <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">${a.reason || a.alasan || 'MD/PD'}</span><span class="block text-[10px] text-slate-400 mt-0.5">${a.deletedAt || '-'}</span></td>
-          <td class="py-2.5 px-4 font-mono">${maskSensitiveId(a.nik, a.dusun)}</td>
-          <td class="py-2.5 px-4 font-bold">${a.nama || '-'}</td>
-          <td class="py-2.5 px-4 font-mono">${maskSensitiveId(a.noKK, a.dusun)}</td>
+          <td class="py-2.5 px-4 font-mono">${maskSensitiveId(displayNik, a.dusun)}</td>
+          <td class="py-2.5 px-4 font-bold text-slate-800 dark:text-white">${displayName}</td>
+          <td class="py-2.5 px-4 font-mono">${maskSensitiveId(displayNoKK, a.dusun)}</td>
           <td class="py-2.5 px-4">${a.dusun || '-'}</td>
           <td class="py-2.5 px-4 text-slate-600 dark:text-slate-300">${a.note || '-'}<span class="block text-[10px] text-slate-400">Oleh: ${a.deletedBy || '-'}</span></td>
-          <td class="py-2.5 px-4 text-right text-slate-400">-</td>
+          <td class="py-2.5 px-4 text-right">
+            ${canRestore ? `<button onclick="restoreArchivedMember('${a.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm transition-all"><i class="fa-solid fa-rotate-left"></i> Pulihkan</button>` : '<span class="text-slate-400 text-[10px]">Terkunci</span>'}
+          </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
+
+    window.restoreArchivedMember = async function (archiveId) {
+      const a = (state.archivedMembers || []).find(x => x.id === archiveId);
+      if (!a) { showToast('Data arsip tidak ditemukan.', 'error'); return; }
+      if (!canAccessDusun(a.dusun)) { showToast('Anda tidak memiliki izin untuk memulihkan data di dusun ini.', 'error'); return; }
+
+      try {
+        const memberData = a.member ? { ...a.member } : {
+          id: a.memberId || ('mem_' + (a.nik || Date.now())),
+          nik: a.nik || '',
+          nama: a.nama || a.namaPenduduk || '',
+          jk: a.jk || 'L',
+          tmptLhr: a.tmptLhr || '',
+          tglLhr: a.tglLhr || '',
+          gDrh: a.gDrh || 'Tdk Th',
+          agama: a.agama || 'ISLAM',
+          status: a.status || '',
+          hubKel: a.hubKel || 'ANAK',
+          pendidikan: a.pendidikan || '',
+          pekerjaan: a.pekerjaan || '',
+          namaIbu: a.namaIbu || '',
+          namaAyah: a.namaAyah || '',
+          ket: a.ket || ''
+        };
+
+        const existingKK = (state.kkList || []).find(k => k.id === a.kkId || (a.noKK && k.noKK === a.noKK));
+        if (existingKK) {
+          const members = Array.isArray(existingKK.members) ? [...existingKK.members] : [];
+          const alreadyExists = members.some(m => (m.nik && m.nik === memberData.nik) || m.id === memberData.id);
+          if (!alreadyExists) members.push(memberData);
+          await setDoc(getPublicDoc('bip_kk', existingKK.id), {
+            ...existingKK,
+            members,
+            isModified: true,
+            version: (existingKK.version || 1) + 1,
+            updatedBy: state.currentAdmin?.fullName || 'Admin',
+            updatedAt: new Date().toISOString()
+          });
+        } else {
+          const restoredKKId = a.kkId || ('kk_' + (a.noKK || Date.now().toString(36)));
+          await setDoc(getPublicDoc('bip_kk', restoredKKId), {
+            id: restoredKKId,
+            noKK: a.noKK || '0000000000000000',
+            kepalaKeluarga: memberData.nama || '-',
+            dusun: a.dusun || 'Klui',
+            rtRw: a.rtRw || '001/000',
+            alamat: a.alamat || `DUSUN ${(a.dusun || '').toUpperCase()}`,
+            kodePos: a.kodePos || '83352',
+            isNew: false,
+            isModified: true,
+            version: 1,
+            updatedBy: state.currentAdmin?.fullName || 'Admin',
+            updatedAt: new Date().toISOString(),
+            members: [memberData]
+          });
+        }
+
+        await deleteDoc(getPublicDoc('bip_archive', archiveId));
+        await writeAuditLog(a.dusun, a.noKK, memberData.nik, memberData.nama, 'Pulihkan Data', 'ARSIP MD/PD', a.reason || 'MD/PD', 'Aktif kembali');
+        showToast(`${memberData.nama || 'Penduduk'} berhasil dipulihkan ke data aktif!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal memulihkan data: ' + err.message, 'error');
+      }
+    };
 
     window.setArchiveDusunFilter = function (dusun) {
       state.archiveDusunFilter = dusun;
