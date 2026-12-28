@@ -99,6 +99,64 @@
       padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
     }
 
+    /* ===== AESTHETIC LOGIN: PANTULAN CERMIN, AURORA & ANIMASI LOAD ===== */
+    @keyframes loginEntrance {
+      0% { opacity: 0; transform: translateY(28px) scale(0.95); filter: blur(6px); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+    @keyframes mirrorSheen {
+      0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+      15% { opacity: 0.6; }
+      45% { transform: translateX(240%) skewX(-22deg); opacity: 0; }
+      100% { transform: translateX(240%) skewX(-22deg); opacity: 0; }
+    }
+    @keyframes orbFloat {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(35px, -25px) scale(1.08); }
+      66% { transform: translate(-25px, 20px) scale(0.94); }
+    }
+    .login-card-aesthetic {
+      animation: loginEntrance 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+      position: relative;
+      box-shadow: 0 25px 70px -15px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
+    .login-mirror-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      border-radius: inherit;
+      z-index: 30;
+    }
+    .login-mirror-sheen::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: 0;
+      width: 45%;
+      height: 200%;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.08) 25%,
+        rgba(255, 255, 255, 0.32) 50%,
+        rgba(255, 255, 255, 0.08) 75%,
+        transparent 100%
+      );
+      animation: mirrorSheen 5.5s ease-in-out infinite;
+    }
+    .login-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
+    }
+    .login-orb-1 { animation: orbFloat 10s ease-in-out infinite; }
+    .login-orb-2 { animation: orbFloat 13s ease-in-out infinite reverse; }
+    .login-orb-3 { animation: orbFloat 16s ease-in-out infinite 2s; }
+
     :root {
       --accent-color: #2563eb;
       --accent-dark: #1d4ed8;
@@ -182,17 +240,23 @@
 
   <!-- ==================== LAYAR LOGIN SPLIT-SCREEN MODERN v.03 ==================== -->
   <div id="login-screen" class="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4 overflow-y-auto">
-    <div class="fixed -top-32 -left-32 w-96 h-96 bg-blue-600/25 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="fixed -bottom-32 -right-32 w-96 h-96 bg-indigo-600/25 rounded-full blur-3xl pointer-events-none"></div>
+    <!-- Latar belakang grid halus & cahaya aurora bergerak -->
+    <div class="fixed inset-0 login-grid-bg pointer-events-none"></div>
+    <div class="fixed -top-32 -left-32 w-[28rem] h-[28rem] bg-blue-600/30 rounded-full blur-3xl pointer-events-none login-orb-1"></div>
+    <div class="fixed -bottom-32 -right-32 w-[28rem] h-[28rem] bg-indigo-600/30 rounded-full blur-3xl pointer-events-none login-orb-2"></div>
+    <div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[22rem] h-[22rem] bg-cyan-500/15 rounded-full blur-3xl pointer-events-none login-orb-3"></div>
 
-    <div class="relative w-full max-w-4xl grid grid-cols-1 md:grid-cols-5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200/80 dark:border-slate-700/80 animate-slide-up">
+    <div class="login-card-aesthetic relative w-full max-w-4xl grid grid-cols-1 md:grid-cols-5 bg-white/95 dark:bg-slate-900/90 backdrop-blur-2xl rounded-3xl overflow-hidden border border-white/25 dark:border-white/10">
+      <!-- Efek pantulan cermin menyapu diagonal -->
+      <div class="login-mirror-sheen"></div>
       <!-- Left Showcase Panel -->
       <div class="md:col-span-2 bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-950 p-6 sm:p-8 text-white flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute -right-16 -top-16 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
         <div class="space-y-3 sm:space-y-4 relative z-10">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] font-bold tracking-wider uppercase">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm shadow-sm">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> v.03 PRO
           </div>
-          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center text-2xl shadow-inner border border-white/20">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center text-2xl shadow-lg border border-white/25">
             <i class="fa-solid fa-shield-halved"></i>
           </div>
           <div>
@@ -208,9 +272,9 @@
       </div>
 
       <!-- Right Form Panel -->
-      <form onsubmit="handleAdminLogin(event)" class="md:col-span-3 p-6 sm:p-9 space-y-4 text-xs flex flex-col justify-center">
+      <form onsubmit="handleAdminLogin(event)" class="relative z-10 md:col-span-3 p-6 sm:p-9 space-y-4 text-xs flex flex-col justify-center">
         <div>
-          <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Masuk ke Dashboard</h2>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">Masuk ke Dashboard</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Silakan login menggunakan akun admin Firebase Anda.</p>
         </div>
 
@@ -221,24 +285,24 @@
 
         <div>
           <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">Email Admin</label>
-          <div class="relative">
-            <i class="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="email" id="login-username" required autocomplete="username" placeholder="admin@desa.id" class="w-full pl-10 pr-4 py-3 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/50 transition-all" />
+          <div class="relative group">
+            <i class="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors"></i>
+            <input type="email" id="login-username" required autocomplete="username" placeholder="admin@desa.id" class="w-full pl-10 pr-4 py-3 border border-slate-300/90 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/15 transition-all" />
           </div>
         </div>
 
         <div>
           <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
-          <div class="relative">
-            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-            <input type="password" id="login-password" required autocomplete="current-password" placeholder="Masukkan password..." class="w-full pl-10 pr-11 py-3 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/50 transition-all" />
+          <div class="relative group">
+            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors"></i>
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="Masukkan password..." class="w-full pl-10 pr-11 py-3 border border-slate-300/90 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/15 transition-all" />
             <button type="button" onclick="toggleLoginPasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
               <i id="login-eye-icon" class="fa-solid fa-eye"></i>
             </button>
           </div>
         </div>
 
-        <button type="submit" id="btn-login-submit" class="w-full bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-900/20 transition-all flex items-center justify-center gap-2 text-sm active:scale-[0.99]">
+        <button type="submit" id="btn-login-submit" class="relative overflow-hidden w-full bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-900/30 hover:shadow-blue-700/40 transition-all flex items-center justify-center gap-2 text-sm active:scale-[0.98]">
           <i class="fa-solid fa-right-to-bracket"></i> Masuk ke Sistem BIP v.03
         </button>
 
@@ -1751,172 +1815,17 @@
       const email = document.getElementById('login-username').value.trim().toLowerCase();
       const password = document.getElementById('login-password').value;
       const button = document.getElementById('btn-login-submit');
+      const originalHtml = button.innerHTML;
       button.disabled = true;
+      button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Memverifikasi akun...';
       try {
         await signInWithEmailAndPassword(auth, email, password);
         document.getElementById('login-password').value = '';
       } catch (err) {
         showToast('Login gagal. Periksa email, password, atau status akun.', 'error');
-      } finally { button.disabled = false; }
-    };
-
-    window.handleAdminLogout = async function (forced = false) {
-      if (state.currentAdmin && !forced) await writeAuditLog('Sistem', '-', '-', state.currentAdmin.fullName, 'Logout', 'SESI ADMIN', 'Aktif', 'Keluar dari sistem');
-      stopRealtimeListeners();
-      state.currentAdmin = null;
-      state.kkList = []; state.originalSnapshot = []; state.archivedMembers = []; state.historyLogs = [];
-      state.selectedKKIds.clear();
-      if (auth && auth.currentUser) await signOut(auth);
-      document.getElementById('app-shell').classList.add('hidden');
-      document.getElementById('login-screen').classList.remove('hidden');
-      document.getElementById('login-password').value = '';
-    };
-
-    function applyRolePermissionsUI() {
-      const admin = state.currentAdmin;
-      if (!admin) return;
-      document.getElementById('sidebar-admin-name').textContent = admin.fullName;
-      document.getElementById('sidebar-admin-role').textContent = admin.role === 'SUPER_ADMIN' ? 'SUPER ADMIN' : 'ADMIN OPERATOR';
-      applyProfilePhotoUI(admin.photoUrl || localStorage.getItem('sibip_profile_photo') || '');
-      const isSuper = admin.role === 'SUPER_ADMIN';
-      document.getElementById('nav-admins').classList.toggle('hidden', !isSuper);
-      document.getElementById('superadmin-backup-controls').classList.toggle('hidden', !isSuper);
-      document.getElementById('superadmin-prank-controls').classList.toggle('hidden', !isSuper);
-      if (isSuper) renderPrankAdminList();
-      if (!isSuper && Array.isArray(admin.allowedDusun) && admin.allowedDusun.length === 1) changeActiveDusun(admin.allowedDusun[0]);
-      else changeActiveDusun('ALL');
-    }
-
-    function canAccessDusun(dusunName) {
-      const admin = state.currentAdmin;
-      if (!admin) return false;
-      if (admin.role === 'SUPER_ADMIN') return true;
-      return Array.isArray(admin.allowedDusun) && admin.allowedDusun.includes(dusunName);
-    }
-
-    function maskSensitiveId(idStr, dusunName) {
-      if (!idStr) return '-';
-      if (canAccessDusun(dusunName)) return idStr;
-      if (idStr.length <= 6) return '******';
-      return idStr.slice(0, 4) + '********' + idStr.slice(-4);
-    }
-
-    async function writeAuditLog(dusun, noKK, nik, namaPenduduk, jenisAktivitas, kolom, oldVal, newVal) {
-      const admin = state.currentAdmin || { fullName: 'Sistem', username: 'system' };
-      const now = new Date();
-      const logEntry = {
-        timestampMs: now.getTime(), isoDate: now.toISOString().slice(0, 10), waktu: now.toLocaleString('id-ID'),
-        adminName: admin.fullName, adminUsername: admin.username, dusun: dusun || 'Sistem', noKK: noKK || '-', nik: nik || '-', namaPenduduk: namaPenduduk || '-',
-        jenisAktivitas, kolom: kolom || '-', oldVal: oldVal || '-', newVal: newVal || '-'
-      };
-      if (db && firebaseUser) {
-        try { await addDoc(getPublicCol('bip_audit_logs'), logEntry); } catch (e) { console.error(e); }
-      }
-    }
-
-    function renderAdminAccountsTable() {
-      const tbody = document.getElementById('admin-accounts-tbody');
-      if (!tbody) return;
-      tbody.innerHTML = state.adminAccounts.map(acc => {
-        const isDefault = acc.role === 'SUPER_ADMIN';
-        const dusunLabel = acc.role === 'SUPER_ADMIN' ? 'Seluruh Dusun (5 Dusun)' : (acc.allowedDusun && acc.allowedDusun.length === 5 ? 'Semua Dusun' : (acc.allowedDusun || []).join(', ') || 'Tidak ada');
-        const avatarHtml = acc.photoUrl
-          ? `<img src="${acc.photoUrl}" alt="${acc.fullName}" class="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
-          : `<div class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center shrink-0"><i class="fa-solid fa-user-shield text-xs"></i></div>`;
-        return `
-          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-            <td class="py-3 px-4 font-bold text-slate-800 dark:text-white"><div class="flex items-center gap-2.5">${avatarHtml}<span>${acc.fullName}</span></div></td>
-            <td class="py-3 px-4 font-mono text-blue-700 dark:text-blue-400">${acc.username || acc.email || "-"}</td>
-            <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${acc.role === 'SUPER_ADMIN' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">${acc.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'}</span></td>
-            <td class="py-3 px-4 text-slate-600 dark:text-slate-300">${dusunLabel}</td>
-            <td class="py-3 px-4 text-[11px]">${acc.role === 'SUPER_ADMIN' ? 'Akses Penuh' : `${acc.canImport ? 'Impor' : '-'} • ${acc.canExport ? 'Ekspor' : '-'}`}</td>
-            <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${acc.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${acc.active ? 'Aktif' : 'Nonaktif'}</span></td>
-            <td class="py-3 px-4 text-right space-x-1">
-              <button onclick="openAdminFormModal('${acc.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold">Edit</button>
-              ${!isDefault ? `<button onclick="toggleAdminActiveStatus('${acc.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">${acc.active ? 'Nonaktifkan' : 'Aktifkan'}</button><button onclick="deleteAdminAccount('${acc.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold">Hapus</button>` : ''}
-            </td>
-          </tr>`;
-      }).join('');
-    }
-
-    window.openAdminFormModal = function (adminId) {
-      if (state.currentAdmin?.role !== 'SUPER_ADMIN') return;
-      document.getElementById('af-id').value = adminId || '';
-      document.getElementById('af-uid').readOnly = !!adminId;
-      if (adminId) {
-        const acc = state.adminAccounts.find(a => a.id === adminId);
-        if (!acc) return;
-        document.getElementById('admin-form-title').textContent = `Edit Akun: ${acc.fullName}`;
-        document.getElementById('af-fullname').value = acc.fullName;
-        document.getElementById('af-username').value = acc.username || '';
-        document.getElementById('af-uid').value = acc.id;
-        document.getElementById('af-role').value = acc.role;
-        document.getElementById('af-can-import').checked = !!acc.canImport;
-        document.getElementById('af-can-export').checked = !!acc.canExport;
-        setAdminFormPhotoPreview(acc.photoUrl || '');
-        const allowed = acc.allowedDusun || [];
-        document.querySelectorAll('.af-dusun-cb').forEach(cb => cb.checked = allowed.includes(cb.value));
-        document.getElementById('af-dusun-all').checked = allowed.length === 5;
-      } else {
-        document.getElementById('admin-form-title').textContent = 'Tambah Akun Admin Baru';
-        document.getElementById('af-fullname').value = ''; document.getElementById('af-username').value = ''; document.getElementById('af-uid').value = '';
-        document.getElementById('af-role').value = 'ADMIN'; document.getElementById('af-can-import').checked = true; document.getElementById('af-can-export').checked = true;
-        setAdminFormPhotoPreview('');
-        toggleAllDusunCheckboxes(true);
-      }
-      toggleAdminPermissionsFields();
-      document.getElementById('modal-admin-form').classList.remove('hidden');
-    };
-
-    function setAdminFormPhotoPreview(dataUrl) {
-      const hidden = document.getElementById('af-photo-url');
-      const img = document.getElementById('af-photo-preview');
-      const icon = document.getElementById('af-photo-icon');
-      if (hidden) hidden.value = dataUrl || '';
-      if (img && icon) {
-        img.src = dataUrl || '';
-        img.classList.toggle('hidden', !dataUrl);
-        icon.classList.toggle('hidden', !!dataUrl);
-      }
-    }
-
-    window.handleAdminFormPhotoUpload = function (event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        const img = new Image();
-        img.onload = function () {
-          const canvas = document.createElement('canvas');
-          const maxSize = 240;
-          let w = img.width, h = img.height;
-          if (w > h) { if (w > maxSize) { h = Math.round((h * maxSize) / w); w = maxSize; } }
-          else { if (h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; } }
-          canvas.width = w; canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          setAdminFormPhotoPreview(canvas.toDataURL('image/jpeg', 0.82));
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-      event.target.value = '';
-    };
-
-    window.removeAdminFormPhoto = function () {
-      setAdminFormPhotoPreview('');
-    };
-
-    window.sendAdminPasswordResetEmail = async function () {
-      if (state.currentAdmin?.role !== 'SUPER_ADMIN') return;
-      const email = document.getElementById('af-username').value.trim().toLowerCase();
-      if (!email) { showToast('Isi email admin terlebih dahulu.', 'warning'); return; }
-      try {
-        await sendPasswordResetEmail(auth, email);
-        showToast(`Email reset password terkirim ke ${email}.`, 'success');
-        await writeAuditLog('Sistem', '-', '-', email, 'Manajemen Admin', 'RESET PASSWORD', '-', `Tautan reset dikirim ke ${email}`);
-      } catch (err) {
-        console.error(err);
-        showToast('Gagal mengirim email reset password: ' + err.message, 'error');
+      } finally {
+        button.disabled = false;
+        button.innerHTML = originalHtml;
       }
     };
     window.toggleAdminPermissionsFields = function () { document.getElementById('af-operator-permissions').classList.toggle('hidden', document.getElementById('af-role').value === 'SUPER_ADMIN'); };
@@ -2612,6 +2521,10 @@
     let cachedGarudaDataUrl = null;
     async function loadGarudaLogoDataUrl() {
       if (cachedGarudaDataUrl !== null) return cachedGarudaDataUrl;
+      if (window.location.protocol === 'file:') {
+        cachedGarudaDataUrl = '';
+        return '';
+      }
       const candidates = ['./logo-garuda-hd-34015.png', './logo-garuda-hd-34015.jpg'];
       for (const src of candidates) {
         try {
@@ -3313,15 +3226,18 @@
 
     window.exportComparisonPDF = async function (statusFilter = 'ALL') {
       if (state.isExporting) return;
-      const all = computeComparisonData();
-      const matchedKKIds = new Set(
-        all.filter(item => {
-          if (state.activeDusun !== 'ALL' && item.dusun !== state.activeDusun) return false;
-          if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
-          return !!item.kkId;
-        }).map(item => item.kkId)
-      );
-      const kks = state.kkList.filter(k => matchedKKIds.has(k.id) && k.members?.length);
+      const isAllDusun = state.activeDusun === 'ALL';
+      const kks = state.kkList.filter(kk => {
+        if (!kk.members?.length) return false;
+        if (!isAllDusun && kk.dusun !== state.activeDusun) return false;
+        if (statusFilter === 'ALL') return true;
+        const hasNew = Boolean(kk.isNew || kk.members.some(m => m.isNew));
+        const hasMod = Boolean(kk.isModified || kk.members.some(m => m.changedFields?.length));
+        if (statusFilter === 'NEW') return hasNew;
+        if (statusFilter === 'MODIFIED') return !hasNew && hasMod;
+        if (statusFilter === 'UNCHANGED') return !hasNew && !hasMod;
+        return true;
+      });
       if (!kks.length) { showToast('Tidak ada Kartu Keluarga pada kategori status tersebut.', 'warning'); return; }
       if (!window.jspdf || !window.jspdf.jsPDF) { showToast('Library PDF belum siap.', 'error'); return; }
       state.isExporting = true;
@@ -3330,8 +3246,9 @@
         const { jsPDF } = window.jspdf;
         const docPdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [330, 215] });
         kks.forEach((kk, idx) => renderKKToPDFDoc(docPdf, kk, garudaDataUrl, idx === 0));
-        docPdf.save(`KK_${statusFilter}_${kks.length}_KK_${new Date().toISOString().slice(0,10)}.pdf`);
-        showToast(`PDF Kartu Keluarga (${statusFilter}) berhasil diunduh (${kks.length} lembar KK).`, 'success');
+        const dusunLabel = isAllDusun ? 'SEMUA_DUSUN' : state.activeDusun.toUpperCase().replace(/\s+/g, '_');
+        docPdf.save(`KK_${dusunLabel}_${statusFilter}_${kks.length}_KK_${new Date().toISOString().slice(0,10)}.pdf`);
+        showToast(`PDF Kartu Keluarga (${dusunLabel} • ${statusFilter}) berhasil diunduh (${kks.length} lembar KK).`, 'success');
       } catch (err) {
         showToast('Gagal membuat PDF: ' + err.message, 'error');
       } finally { state.isExporting = false; }
@@ -3634,6 +3551,232 @@
       };
       reader.readAsText(file);
       event.target.value = '';
+    };
+
+    // ==================== HELPER AKSES, AUDIT LOG, MASKING & MANAJEMEN ADMIN ====================
+    function canAccessDusun(dusun) {
+      if (!state.currentAdmin) return false;
+      if (state.currentAdmin.role === 'SUPER_ADMIN') return true;
+      return Array.isArray(state.currentAdmin.allowedDusun) && state.currentAdmin.allowedDusun.includes(dusun);
+    }
+
+    function maskSensitiveId(val, dusun) {
+      const str = String(val || '-');
+      if (str === '-' || canAccessDusun(dusun)) return str;
+      if (str.length <= 8) return str;
+      return str.slice(0, 6) + '••••••' + str.slice(-4);
+    }
+
+    async function writeAuditLog(dusun, noKK, nik, namaPenduduk, jenisAktivitas, kolom, oldVal, newVal) {
+      if (!db || !firebaseUser) return;
+      try {
+        const now = new Date();
+        await addDoc(getPublicCol('bip_audit_logs'), {
+          dusun: dusun || 'Sistem',
+          noKK: noKK || '-',
+          nik: nik || '-',
+          namaPenduduk: namaPenduduk || '-',
+          jenisAktivitas: jenisAktivitas || '-',
+          kolom: kolom || '-',
+          oldVal: oldVal || '-',
+          newVal: newVal || '-',
+          adminId: state.currentAdmin?.id || firebaseUser.uid,
+          adminName: state.currentAdmin?.fullName || state.currentAdmin?.username || 'Admin',
+          waktu: now.toLocaleString('id-ID'),
+          isoDate: now.toISOString().slice(0, 10),
+          timestampMs: now.getTime()
+        });
+      } catch (err) {
+        console.warn('Gagal menulis audit log:', err);
+      }
+    }
+
+    function applyRolePermissionsUI() {
+      const admin = state.currentAdmin;
+      if (!admin) return;
+      const isSuper = admin.role === 'SUPER_ADMIN';
+
+      const nameEl = document.getElementById('sidebar-admin-name');
+      const roleEl = document.getElementById('sidebar-admin-role');
+      if (nameEl) nameEl.textContent = admin.fullName || admin.username || 'Admin';
+      if (roleEl) roleEl.textContent = isSuper ? 'SUPER ADMIN' : 'ADMIN OPERATOR';
+
+      const photo = admin.photoUrl || localStorage.getItem('sibip_profile_photo') || '';
+      applyProfilePhotoUI(photo);
+
+      const navAdmins = document.getElementById('nav-admins');
+      if (navAdmins) navAdmins.classList.toggle('hidden', !isSuper);
+
+      const navImport = document.getElementById('nav-import');
+      if (navImport) navImport.classList.toggle('hidden', !(isSuper || admin.canImport));
+
+      const backupCtrl = document.getElementById('superadmin-backup-controls');
+      if (backupCtrl) backupCtrl.classList.toggle('hidden', !isSuper);
+
+      const prankCtrl = document.getElementById('superadmin-prank-controls');
+      if (prankCtrl) prankCtrl.classList.toggle('hidden', !isSuper);
+    }
+
+    window.handleAdminLogout = async function (silent = false) {
+      try {
+        if (!silent && state.currentAdmin) {
+          await writeAuditLog('Sistem', '-', '-', state.currentAdmin.fullName || '-', 'Logout', 'SESI ADMIN', '-', 'Keluar dari sistem');
+        }
+        stopRealtimeListeners();
+        if (auth) await signOut(auth);
+        state.currentAdmin = null;
+        state.selectedKKIds.clear();
+        if (!silent) showToast('Anda telah keluar dari sistem.', 'info');
+      } catch (err) {
+        console.error('Logout error:', err);
+      }
+    };
+
+    window.renderAdminAccountsTable = function () {
+      const tbody = document.getElementById('admin-accounts-tbody');
+      if (!tbody) return;
+      const list = state.adminAccounts || [];
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada data akun admin.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(a => {
+        const isSuper = a.role === 'SUPER_ADMIN';
+        const isSelf = a.id === state.currentAdmin?.id;
+        const avatarHtml = a.photoUrl
+          ? `<img src="${a.photoUrl}" alt="${a.fullName || 'Admin'}" class="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+          : `<div class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-500 text-xs shrink-0"><i class="fa-solid fa-user-shield"></i></div>`;
+        const dusunLabel = isSuper ? 'Semua (5 Dusun)' : ((a.allowedDusun || []).join(', ') || '-');
+        const permsLabel = isSuper ? 'Akses Penuh' : [a.canImport ? 'Impor' : null, a.canExport ? 'Ekspor' : null].filter(Boolean).join(' • ') || 'Lihat/Edit';
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+            <td class="py-2.5 px-4">
+              <div class="flex items-center gap-2.5">
+                ${avatarHtml}
+                <span class="font-bold text-slate-800 dark:text-white">${a.fullName || '-'}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">${a.username || a.email || '-'}</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isSuper ? 'bg-indigo-100 text-indigo-800' : 'bg-blue-100 text-blue-800'}">${isSuper ? 'SUPER ADMIN' : 'OPERATOR'}</span></td>
+            <td class="py-2.5 px-4 text-slate-600 dark:text-slate-300">${dusunLabel}</td>
+            <td class="py-2.5 px-4 text-slate-600 dark:text-slate-300">${permsLabel}</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.active !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${a.active !== false ? 'Aktif' : 'Nonaktif'}</span></td>
+            <td class="py-2.5 px-4 text-right space-x-1 whitespace-nowrap">
+              <button onclick="openAdminFormModal('${a.id}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]"><i class="fa-solid fa-pen"></i> Edit</button>
+              ${!isSuper && !isSelf ? `
+                <button onclick="toggleAdminActiveStatus('${a.id}')" class="px-2.5 py-1 rounded-lg ${a.active !== false ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'} font-bold text-[11px]">${a.active !== false ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                <button onclick="deleteAdminAccount('${a.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[11px]"><i class="fa-solid fa-trash"></i></button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    window.openAdminFormModal = function (adminId = null) {
+      const titleEl = document.getElementById('admin-form-title');
+      const photoPreview = document.getElementById('af-photo-preview');
+      const photoIcon = document.getElementById('af-photo-icon');
+      const photoUrlInput = document.getElementById('af-photo-url');
+
+      if (adminId) {
+        const acc = (state.adminAccounts || []).find(a => a.id === adminId);
+        if (!acc) return;
+        if (titleEl) titleEl.textContent = `Edit Akun Admin: ${acc.fullName || acc.username}`;
+        document.getElementById('af-id').value = acc.id;
+        document.getElementById('af-uid').value = acc.uid || acc.id;
+        document.getElementById('af-fullname').value = acc.fullName || '';
+        document.getElementById('af-username').value = acc.username || acc.email || '';
+        document.getElementById('af-role').value = acc.role || 'ADMIN';
+        document.getElementById('af-can-import').checked = acc.canImport !== false;
+        document.getElementById('af-can-export').checked = acc.canExport !== false;
+        const allowed = acc.allowedDusun || [];
+        document.querySelectorAll('.af-dusun-cb').forEach(cb => cb.checked = acc.role === 'SUPER_ADMIN' || allowed.includes(cb.value));
+        document.getElementById('af-dusun-all').checked = acc.role === 'SUPER_ADMIN' || allowed.length === DUSUN_LIST.length;
+        const url = acc.photoUrl || '';
+        if (photoUrlInput) photoUrlInput.value = url;
+        if (photoPreview && photoIcon) {
+          photoPreview.src = url;
+          photoPreview.classList.toggle('hidden', !url);
+          photoIcon.classList.toggle('hidden', Boolean(url));
+        }
+      } else {
+        if (titleEl) titleEl.textContent = 'Tambah Akun Admin Baru';
+        document.getElementById('af-id').value = '';
+        document.getElementById('af-uid').value = '';
+        document.getElementById('af-fullname').value = '';
+        document.getElementById('af-username').value = '';
+        document.getElementById('af-role').value = 'ADMIN';
+        document.getElementById('af-can-import').checked = true;
+        document.getElementById('af-can-export').checked = true;
+        document.getElementById('af-dusun-all').checked = true;
+        document.querySelectorAll('.af-dusun-cb').forEach(cb => cb.checked = true);
+        if (photoUrlInput) photoUrlInput.value = '';
+        if (photoPreview && photoIcon) {
+          photoPreview.src = '';
+          photoPreview.classList.add('hidden');
+          photoIcon.classList.remove('hidden');
+        }
+      }
+      toggleAdminPermissionsFields();
+      document.getElementById('modal-admin-form').classList.remove('hidden');
+    };
+
+    window.handleAdminFormPhotoUpload = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxSize = 240;
+          let w = img.width, h = img.height;
+          if (w > h) { if (w > maxSize) { h = Math.round((h * maxSize) / w); w = maxSize; } }
+          else { if (h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; } }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          document.getElementById('af-photo-url').value = dataUrl;
+          const prev = document.getElementById('af-photo-preview');
+          const icon = document.getElementById('af-photo-icon');
+          if (prev && icon) {
+            prev.src = dataUrl;
+            prev.classList.remove('hidden');
+            icon.classList.add('hidden');
+          }
+          showToast('Foto admin siap disimpan. Klik "Simpan Akun Admin".', 'info');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    };
+
+    window.removeAdminFormPhoto = function () {
+      document.getElementById('af-photo-url').value = '';
+      const prev = document.getElementById('af-photo-preview');
+      const icon = document.getElementById('af-photo-icon');
+      if (prev && icon) {
+        prev.src = '';
+        prev.classList.add('hidden');
+        icon.classList.remove('hidden');
+      }
+      showToast('Foto admin dihapus. Klik "Simpan Akun Admin" untuk menyimpan perubahan.', 'info');
+    };
+
+    window.sendAdminPasswordResetEmail = async function () {
+      const email = document.getElementById('af-username')?.value.trim().toLowerCase();
+      if (!email) {
+        showToast('Masukkan email admin terlebih dahulu.', 'warning');
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast(`Tautan reset password berhasil dikirim ke ${email}.`, 'success');
+      } catch (err) {
+        showToast('Gagal mengirim email reset password: ' + err.message, 'error');
+      }
     };
 
     window.addEventListener('DOMContentLoaded', () => { initTheme(); initCentralDatabase(); });
