@@ -734,6 +734,9 @@
               </div>
             </div>
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+              <button onclick="openBulkEditKKModal()" id="btn-bulk-edit" class="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all">
+                <i class="fa-solid fa-pen-to-square"></i> UBAH RT / ALAMAT / KODE POS
+              </button>
               <button onclick="exportSelectedKKsPDF()" id="btn-bulk-pdf" class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all">
                 <i class="fa-solid fa-file-pdf"></i> UNDUH PDF TERPILIH
               </button>
@@ -1387,6 +1390,43 @@
           <button type="button" onclick="closeModal('modal-profile-theme')" class="px-5 py-2 rounded-xl text-white font-bold shadow-sm" style="background-color: var(--accent-color);">Selesai</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EDIT MASSAL RT/RW, ALAMAT & KODE POS KK ==================== -->
+  <div id="modal-bulk-edit-kk" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700 animate-slide-up">
+      <div class="px-5 py-4 bg-amber-600 text-white flex items-center justify-between shrink-0">
+        <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square"></i> Ubah RT/RW, Alamat & Kode Pos
+        </h3>
+        <button onclick="closeModal('modal-bulk-edit-kk')" class="text-amber-100 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="confirmBulkEditKK(event)" class="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+        <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 rounded-xl text-amber-900 dark:text-amber-200">
+          <p class="font-bold">Mengubah <span id="bulk-edit-count">0</span> Kartu Keluarga (KK) terpilih.</p>
+          <p class="text-[11px] mt-0.5">Kosongkan kolom yang tidak ingin diubah.</p>
+        </div>
+        <div id="bulk-edit-list" class="max-h-32 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 text-[11px]"></div>
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">RT / RW Baru (Opsional)</label>
+          <input type="text" id="bulk-edit-rtrw" placeholder="Contoh: 002/000" class="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl focus:outline-none focus:border-amber-500 font-semibold" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Alamat Baru (Opsional)</label>
+          <input type="text" id="bulk-edit-alamat" placeholder="Contoh: DUSUN SETANGI, DESA MALAKA" class="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl uppercase focus:outline-none focus:border-amber-500 font-semibold" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Pos Baru (Opsional)</label>
+          <input type="text" id="bulk-edit-kodepos" inputmode="numeric" maxlength="5" placeholder="Contoh: 83352" class="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl focus:outline-none focus:border-amber-500 font-mono font-semibold" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" onclick="closeModal('modal-bulk-edit-kk')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -3524,6 +3564,62 @@
       state.selectedKKIds.clear();
       closeModal('modal-bulk-delete-kk');
       showToast(`${kks.length} KK berhasil dihapus dan diarsipkan.`, 'success');
+    };
+
+    window.openBulkEditKKModal = function () {
+      const kks = state.kkList.filter(k => state.selectedKKIds.has(k.id));
+      if (!kks.length) { showToast('Pilih minimal 1 KK terlebih dahulu.', 'warning'); return; }
+      document.getElementById('bulk-edit-count').textContent = kks.length;
+      document.getElementById('bulk-edit-list').innerHTML = kks.map(k =>
+        `<div class="px-3 py-2 flex justify-between gap-2"><span class="font-bold truncate">${k.kepalaKeluarga || '-'}</span><span class="font-mono text-slate-500 shrink-0">${k.rtRw || '-'} • ${k.kodePos || '-'}</span></div>`
+      ).join('');
+      document.getElementById('bulk-edit-rtrw').value = '';
+      document.getElementById('bulk-edit-alamat').value = '';
+      document.getElementById('bulk-edit-kodepos').value = '';
+      document.getElementById('modal-bulk-edit-kk').classList.remove('hidden');
+    };
+
+    window.confirmBulkEditKK = async function (event) {
+      event.preventDefault();
+      const kks = state.kkList.filter(k => state.selectedKKIds.has(k.id));
+      if (!kks.length) return;
+      const newRtRw = document.getElementById('bulk-edit-rtrw').value.trim();
+      const newAlamat = document.getElementById('bulk-edit-alamat').value.trim().toUpperCase();
+      const newKodePos = document.getElementById('bulk-edit-kodepos').value.trim();
+      if (!newRtRw && !newAlamat && !newKodePos) {
+        showToast('Isi minimal RT/RW, Alamat, atau Kode Pos terlebih dahulu.', 'warning');
+        return;
+      }
+      try {
+        const batch = writeBatch(db);
+        const nowIso = new Date().toISOString();
+        const editor = state.currentAdmin?.fullName || 'Admin';
+        kks.forEach(kk => {
+          const updated = {
+            ...kk,
+            rtRw: newRtRw || kk.rtRw,
+            alamat: newAlamat || kk.alamat,
+            kodePos: newKodePos || kk.kodePos,
+            isModified: true,
+            version: (kk.version || 1) + 1,
+            updatedBy: editor,
+            updatedAt: nowIso
+          };
+          batch.set(getPublicDoc('bip_kk', kk.id), updated);
+        });
+        await batch.commit();
+        const changedFields = [
+          newRtRw ? `RT/RW: ${newRtRw}` : null,
+          newAlamat ? `Alamat: ${newAlamat}` : null,
+          newKodePos ? `Kode Pos: ${newKodePos}` : null
+        ].filter(Boolean).join(', ');
+        await writeAuditLog('Semua Dusun', '-', '-', `${kks.length} KK Terpilih`, 'Ubah Data KK', 'EDIT MASSAL RT/ALAMAT/KODE POS', '-', changedFields);
+        state.selectedKKIds.clear();
+        closeModal('modal-bulk-edit-kk');
+        showToast(`${kks.length} KK berhasil diperbarui (${changedFields}).`, 'success');
+      } catch (err) {
+        showToast('Gagal mengubah data KK massal: ' + err.message, 'error');
+      }
     };
 
     window.downloadBackupJSON = function () {
